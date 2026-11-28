@@ -3,5 +3,7 @@
     "version": "1.1.0",
     "supported": "3.2.0",
     "type": "skill",
+    "permissions": ["local-network"],
+    "themes": false,
     "buttonColor": "#5CE0B5 #186A64"
 }

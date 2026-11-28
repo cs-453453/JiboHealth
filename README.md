@@ -55,7 +55,15 @@ Disconnect removes the locally saved grant. To withdraw consent in Google’s ac
 
 ### Jibo
 
-Deploy `health-overview/` as a standalone 5x1 JavaScript asset pack with the bundled `jibo` and `@be/be-framework` dependencies, using the development installation workflow for your robot. The root manifest identifies the skill. On the robot, copy `config.example.json` to `config.json` in the deployed package. Set `url` to `HEALTH_PUBLIC_ORIGIN` and `token` to `HEALTH_READ_TOKEN`. Keep this file local.
+From the repository root, use Python 3 to build a private skill ZIP in a shell with the same `HEALTH_PUBLIC_ORIGIN` and `HEALTH_READ_TOKEN` that you set on the bridge.
+
+```sh
+python3 tools/package-health-skill.py JiboHealth.zip
+```
+
+In BEacon, open **Store → ⋯ → Upload ZIP** and choose `JiboHealth.zip`. Allow local network access so Jibo can reach the bridge. The new **Health Overview** button appears in Jibo’s main menu. The ZIP contains your robot token, so keep it local.
+
+[BEacon custom skill installation](https://github.com/Jibo-Revival-Group/BEam/blob/master/docs/custom-skills.md)
 
 ### iPhone · iOS 17 or newer
 
