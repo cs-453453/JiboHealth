@@ -136,7 +136,7 @@ function makeGoogleHealth({ clientId, clientSecret, origin, request = fetch }) {
         const today = calendarDate(now, timeZone);
         const tomorrow = nextDate(today);
         const civilRange = { start: { date: today, time: {} }, end: { date: tomorrow, time: {} } };
-        const field = 'dailyRestingHeartRate.date';
+        const field = 'daily_resting_heart_rate.date';
         const filter = field + ' >= "' + isoDay(today) + '" AND ' + field + ' < "' + isoDay(tomorrow) + '"';
         const heartQuery = new URLSearchParams({ filter, pageSize: '1' });
         const requests = await Promise.allSettled([
