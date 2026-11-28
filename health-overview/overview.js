@@ -1,5 +1,6 @@
 'use strict';
 
+const SOURCES = { 'apple-health': 'Apple Health', 'health-connect': 'Health Connect', 'google-health': 'Google Health' };
 const MAX_AGE = 12 * 60 * 60 * 1000;
 const METRICS = [
     { key: 'steps', title: 'Steps today', unit: 'steps', min: 0, max: 200000 },
@@ -18,14 +19,18 @@ function normalize(value) {
     return Object.keys(result).length ? result : null;
 }
 
+function localDay(date) {
+    const pad = value => value < 10 ? '0' + value : String(value);
+    return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
+}
+
 function present(snapshot, now) {
     if (!snapshot || !Number.isFinite(snapshot.syncedAt) || snapshot.syncedAt > now + 60000) return null;
     const data = normalize(snapshot);
     const synced = new Date(snapshot.syncedAt);
     const today = new Date(now);
     if (!data || now - snapshot.syncedAt >= MAX_AGE ||
-        synced.getFullYear() !== today.getFullYear() || synced.getMonth() !== today.getMonth() ||
-        synced.getDate() !== today.getDate()) return null;
+        (snapshot.day || localDay(synced)) !== localDay(today)) return null;
     const lines = METRICS.map(metric => {
         const value = data[metric.key];
         return value === undefined ? null : {
@@ -43,4 +48,4 @@ function present(snapshot, now) {
     };
 }
 
-module.exports = { MAX_AGE, normalize, present };
+module.exports = { MAX_AGE, SOURCES, normalize, present, localDay };
