@@ -1,11 +1,13 @@
 package org.jibo.healthoverview;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.health.connect.HealthConnectManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
@@ -30,6 +32,7 @@ public final class MainActivity extends Activity {
     private String pendingOrigin;
     private String pendingCode;
     private boolean busy;
+    private boolean openedPermissions;
     private TextView status;
     private TextView detail;
     private Button pair;
@@ -99,7 +102,13 @@ public final class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
-        if (connection != null) updateButtons();
+        if (connection == null) return;
+        if (openedPermissions) {
+            openedPermissions = false;
+            showOverview();
+        } else {
+            updateButtons();
+        }
     }
 
     @Override protected void onDestroy() {
@@ -183,7 +192,19 @@ public final class MainActivity extends Activity {
 
     private void requestHealthAccess() {
         var permissions = HealthReader.missing(this);
-        if (!permissions.isEmpty()) requestPermissions(permissions.toArray(String[]::new), REQUEST_HEALTH);
+        if (!permissions.isEmpty() && !connection.getBoolean("health_prompted", false)) {
+            connection.edit().putBoolean("health_prompted", true).apply();
+            requestPermissions(permissions.toArray(String[]::new), REQUEST_HEALTH);
+            return;
+        }
+
+        try {
+            startActivity(new Intent(HealthConnectManager.ACTION_MANAGE_HEALTH_PERMISSIONS)
+                .putExtra(Intent.EXTRA_PACKAGE_NAME, getPackageName()));
+            openedPermissions = true;
+        } catch (ActivityNotFoundException error) {
+            show("Health Connect settings are unavailable", "Open Health Connect from Android Settings to review access.");
+        }
     }
 
     @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
@@ -212,7 +233,7 @@ public final class MainActivity extends Activity {
                 onMain(() -> show("Overview sent", "Open Health Overview on Jibo to see it."));
             } catch (Exception error) {
                 if (error instanceof Bridge.Rejected rejected && rejected.status == 401) {
-                    connection.edit().clear().commit();
+                    connection.edit().remove("origin").remove("token").commit();
                     onMain(() -> show("Phone is no longer linked", "Tap Pair phone on Jibo and scan a new code."));
                 } else {
                     onMain(() -> show("Couldn’t sync your overview", "Check your Health Connect access and bridge connection, then try again."));
@@ -257,7 +278,9 @@ public final class MainActivity extends Activity {
         pair.setEnabled(!busy);
         cancelPair.setVisibility(pairing ? View.VISIBLE : View.GONE);
         cancelPair.setEnabled(!busy);
-        allow.setVisibility(!pairing && linked() && missing > 0 ? View.VISIBLE : View.GONE);
+        allow.setVisibility(!pairing && linked() ? View.VISIBLE : View.GONE);
+        allow.setText(connection.getBoolean("health_prompted", false) || missing == 0
+            ? "Manage Health Connect access" : "Allow Health Connect access");
         allow.setEnabled(!busy);
         sync.setVisibility(!pairing && linked() ? View.VISIBLE : View.GONE);
         sync.setEnabled(!busy && missing < 2);
