@@ -1,4 +1,5 @@
 import SwiftUI
+import VisionKit
 
 @main
 struct JiboHealthApp: App {
@@ -15,12 +16,13 @@ struct OverviewView: View {
     @State private var candidate = try? ConnectionStore.load(candidate: true)
     @State private var busy = false
     @State private var privacy = false
+    @State private var scanning = false
     @State private var status: String?
     @State private var requestedAccess = false
 
     private var subtitle: String {
         if let origin = pending?.origin ?? candidate?.origin {
-            return "Check that \(origin) is the address of your Jibo Health bridge."
+            return "Check that \(origin) is the address of your Jibo."
         }
         if connection != nil {
             return "Sync when you want Jibo to show today’s overview."
@@ -65,6 +67,13 @@ struct OverviewView: View {
                         Text("Apple Health is unavailable on this device.")
                     }
                 }
+                if !pairing && DataScannerViewController.isSupported {
+                    Button("Scan Jibo QR code") {
+                        if DataScannerViewController.isAvailable { scanning = true }
+                        else { status = "Allow camera access in Settings or scan with the Camera app." }
+                    }
+                    .buttonStyle(.bordered)
+                }
                 if busy { ProgressView().accessibilityLabel("Working") }
                 Button("Privacy") { privacy = true }
                     .buttonStyle(.plain)
@@ -79,17 +88,25 @@ struct OverviewView: View {
         }
         .background(Color(uiColor: .systemGroupedBackground))
         .tint(Color(uiColor: .systemGreen))
-        .onOpenURL { url in
-            guard !busy else { return }
-            pending = PairingLink(url)
-            if pending != nil { clearCandidate() }
-            status = pending == nil ? "Pairing link is invalid. Scan a new code on Jibo." : nil
+        .onOpenURL(perform: receiveLink)
+        .sheet(isPresented: $scanning) {
+            NavigationStack {
+                JiboScanner { payload in
+                    scanning = false
+                    if let url = URL(string: payload) { receiveLink(url) }
+                } failed: {
+                    scanning = false
+                    status = "Camera unavailable. Allow access in Settings or use the Camera app."
+                }
+                .navigationTitle("Scan Jibo QR code")
+                .toolbar { Button("Done") { scanning = false } }
+            }
         }
         .sheet(isPresented: $privacy) {
             NavigationStack {
                 ScrollView {
                     Text("""
-                    Jibo Health reads today’s steps and resting heart rate when you tap Sync now.                     It sends the available results to the private HTTPS bridge you pair with.                     The bridge keeps the latest overview temporarily, and Jibo can display or read it aloud.
+                    Jibo Health reads today’s steps and resting heart rate when you tap Sync now.                     The app sends the available results directly to your paired Jibo over Wi-Fi. Jibo holds the latest overview temporarily and can display or read it aloud.
 
                     Revoke read access in the Health app or disconnect the phone from Jibo.
                     """)
@@ -99,6 +116,13 @@ struct OverviewView: View {
                 .toolbar { Button("Done") { privacy = false } }
             }
         }
+    }
+
+    private func receiveLink(_ url: URL) {
+        guard !busy else { return }
+        pending = PairingLink(url)
+        if pending != nil { clearCandidate() }
+        status = pending == nil ? "Pairing link is invalid. Scan a new code on Jibo." : nil
     }
 
     private func clearCandidate() {
@@ -128,7 +152,7 @@ struct OverviewView: View {
             clearCandidate()
             status = "Pairing code expired. Scan a new code on Jibo."
         } catch {
-            status = "Couldn’t link your phone. Check the bridge connection and try again."
+            status = "Couldn’t link your phone. Check that Jibo is on the same Wi-Fi with Health Overview open and try again."
         }
     }
 
@@ -162,13 +186,59 @@ struct OverviewView: View {
                 return
             }
             try await Bridge.sync(overview, using: connection)
-            status = "Overview sent. Open Health Overview on Jibo to see it."
+            status = "Overview sent. Jibo can now show or speak your overview."
         } catch BridgeError.rejected(401) {
             try? ConnectionStore.clear()
             self.connection = nil
             status = "Phone is no longer linked. Scan a new code on Jibo."
         } catch {
-            status = "Couldn’t sync. Check Apple Health access and the bridge connection."
+            status = "Couldn’t sync. Check Apple Health access and that Jibo is on the same Wi-Fi with Health Overview open."
+        }
+    }
+}
+
+private struct JiboScanner: UIViewControllerRepresentable {
+    let scanned: (String) -> Void
+    let failed: () -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(scanned: scanned, failed: failed) }
+
+    func makeUIViewController(context: Context) -> DataScannerViewController {
+        let scanner = DataScannerViewController(recognizedDataTypes: [.barcode(symbologies: [.qr])],
+                                                recognizesMultipleItems: false)
+        scanner.delegate = context.coordinator
+        do { try scanner.startScanning() }
+        catch { DispatchQueue.main.async(execute: failed) }
+        return scanner
+    }
+
+    func updateUIViewController(_ controller: DataScannerViewController, context: Context) {}
+    static func dismantleUIViewController(_ controller: DataScannerViewController, coordinator: Coordinator) {
+        controller.stopScanning()
+    }
+
+    final class Coordinator: NSObject, DataScannerViewControllerDelegate {
+        let scanned: (String) -> Void
+        let failed: () -> Void
+
+        init(scanned: @escaping (String) -> Void, failed: @escaping () -> Void) {
+            self.scanned = scanned
+            self.failed = failed
+        }
+
+        func dataScanner(_ scanner: DataScannerViewController, didAdd added: [RecognizedItem], allItems: [RecognizedItem]) {
+            for item in added {
+                if case .barcode(let barcode) = item, let payload = barcode.payloadStringValue,
+                   URL(string: payload).flatMap(PairingLink.init) != nil {
+                    scanner.stopScanning()
+                    scanned(payload)
+                    return
+                }
+            }
+        }
+
+        func dataScanner(_ scanner: DataScannerViewController, becameUnavailableWithError error: DataScannerViewController.ScanningUnavailable) {
+            failed()
         }
     }
 }

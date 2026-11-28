@@ -35,10 +35,9 @@ class HealthView {
         label(this.overview, 'heartValue', '—', 895, 337, 82);
         label(this.overview, 'heartUnit', 'BPM · LATEST TODAY', 895, 403, 22, '#D5DFDE');
         label(this.overview, 'status', '', 640, 458, 30, '#D5DFDE');
-        button(this.overview, 'refresh', 'restart', 235, 'Refresh', actions.refresh);
-        button(this.overview, 'speak', 'play', 505, 'Read aloud', actions.speak);
-        button(this.overview, 'pair', 'restart', 775, 'Pair phone', actions.pair);
-        button(this.overview, 'done', 'stop', 1045, 'Done', actions.done);
+        button(this.overview, 'speak', 'play', 345, 'Read aloud', actions.speak);
+        button(this.overview, 'pair', 'restart', 640, 'Pair phone', actions.pair);
+        button(this.overview, 'done', 'stop', 935, 'Done', actions.done);
 
         label(this.setup, 'pairStatus', '', 640, 471, 30, '#D5DFDE');
         button(this.setup, 'newCode', 'restart', 345, 'New code', actions.pair);

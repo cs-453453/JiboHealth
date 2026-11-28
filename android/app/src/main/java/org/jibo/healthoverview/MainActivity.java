@@ -19,9 +19,12 @@ import java.time.LocalDate;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ExecutorService;
 import org.json.JSONObject;
+import com.google.zxing.client.android.Intents;
+import com.journeyapps.barcodescanner.ScanOptions;
 
 public final class MainActivity extends Activity {
     private static final int REQUEST_HEALTH = 11;
+    private static final int REQUEST_QR = 12;
     private static final int BG = Color.rgb(242, 250, 244);
     private static final int INK = Color.rgb(15, 41, 29);
     private static final int MUTED = Color.rgb(53, 81, 69);
@@ -31,11 +34,13 @@ public final class MainActivity extends Activity {
     private SharedPreferences connection;
     private String pendingOrigin;
     private String pendingCode;
+    private String pendingPin;
     private boolean busy;
     private boolean openedPermissions;
     private TextView status;
     private TextView detail;
     private Button pair;
+    private Button scan;
     private Button cancelPair;
     private Button allow;
     private Button sync;
@@ -69,6 +74,14 @@ public final class MainActivity extends Activity {
         detail.setPadding(0, 0, 0, dp(23));
         content.addView(detail);
 
+        scan = action("Scan Jibo QR code", true);
+        scan.setOnClickListener(view -> startActivityForResult(new ScanOptions()
+            .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+            .setPrompt("Scan the QR code on Jibo")
+            .setOrientationLocked(false)
+            .setBeepEnabled(false)
+            .createScanIntent(this), REQUEST_QR));
+        content.addView(scan);
         pair = action("Link this phone", true);
         pair.setOnClickListener(view -> pairPhone());
         content.addView(pair);
@@ -118,19 +131,31 @@ public final class MainActivity extends Activity {
 
     private boolean receiveLink(Intent intent) {
         if (!Intent.ACTION_VIEW.equals(intent.getAction()) || intent.getData() == null) return false;
+        return receiveLink(intent.getData());
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_QR || resultCode != RESULT_OK || data == null) return;
+        String result = data.getStringExtra(Intents.Scan.RESULT);
+        if (result != null) receiveLink(Uri.parse(result));
+    }
+
+    private boolean receiveLink(Uri link) {
         if (busy) return true;
-        Uri link = intent.getData();
         try {
             if (!"jibohealth".equals(link.getScheme()) || !"pair".equals(link.getHost())) {
                 throw new IllegalArgumentException();
             }
             String code = link.getQueryParameter("code");
             String origin = link.getQueryParameter("origin");
-            if (code == null || !code.matches("[0-9a-f]{32}") || origin == null) throw new IllegalArgumentException();
+            String pin = link.getQueryParameter("pin");
+            if (code == null || !code.matches("[0-9a-f]{32}") || origin == null || pin == null || !pin.matches("[0-9a-f]{64}")) throw new IllegalArgumentException();
             pendingOrigin = Bridge.origin(origin);
             pendingCode = code;
+            pendingPin = pin;
             discardCandidate();
-            show("Link this phone?", "Check that " + pendingOrigin.substring("https://".length()) + " is the address of your Jibo Health bridge.");
+            show("Link this phone?", "Check that " + pendingOrigin.substring("https://".length()) + " is the address of your Jibo.");
         } catch (Exception error) {
             pendingOrigin = null;
             pendingCode = null;
@@ -142,26 +167,28 @@ public final class MainActivity extends Activity {
     private void pairPhone() {
         String code = pendingCode;
         String scannedOrigin = pendingOrigin;
+        String scannedPin = pendingPin;
         if (busy || (code == null && !hasCandidate())) return;
         busy = true;
         show("Linking phone…", "");
         worker.execute(() -> {
             try {
                 String origin = connection.getString("candidate_origin", scannedOrigin);
-                String token = connection.getString("candidate_token", null);
+                String pin = connection.getString("candidate_pin", scannedPin);
+                String token = hasCandidate() ? connection.getString("candidate_token", null) : null;
                 if (token == null) {
                     JSONObject body = new JSONObject().put("code", code).put("provider", "health-connect");
-                    token = Bridge.post(origin, "/v1/claim", null, body).getString("token");
+                    token = Bridge.post(origin, pin, "/v1/claim", null, body).getString("token");
                     if (!token.matches("[0-9a-f]{64}") ||
-                        !connection.edit().putString("candidate_origin", origin).putString("candidate_token", token).commit()) {
+                        !connection.edit().putString("candidate_origin", origin).putString("candidate_pin", pin).putString("candidate_token", token).commit()) {
                         throw new IllegalStateException();
                     }
                 }
-                if (!Bridge.post(origin, "/v1/confirm", token, null).getBoolean("linked")) {
+                if (!Bridge.post(origin, pin, "/v1/confirm", token, null).getBoolean("linked")) {
                     throw new IllegalStateException();
                 }
-                if (!connection.edit().putString("origin", origin).putString("token", token)
-                    .remove("candidate_origin").remove("candidate_token").commit()) {
+                if (!connection.edit().putString("origin", origin).putString("pin", pin).putString("token", token)
+                    .remove("candidate_origin").remove("candidate_pin").remove("candidate_token").commit()) {
                     throw new IllegalStateException();
                 }
                 onMain(() -> {
@@ -177,17 +204,17 @@ public final class MainActivity extends Activity {
                         discardCandidate();
                         show("Pairing code expired", "Tap Pair phone on Jibo to create a new code.");
                     } else {
-                        show("Couldn’t link your phone", "Check the bridge connection and try again.");
+                        show("Couldn’t link your phone", "Keep Health Overview open on Jibo and check that both devices are on the same Wi-Fi.");
                     }
                 });
             }
         });
     }
 
-    private boolean hasCandidate() { return connection.contains("candidate_token"); }
+    private boolean hasCandidate() { return connection.contains("candidate_token") && connection.contains("candidate_pin"); }
 
     private void discardCandidate() {
-        if (hasCandidate()) connection.edit().remove("candidate_origin").remove("candidate_token").apply();
+        if (hasCandidate()) connection.edit().remove("candidate_origin").remove("candidate_pin").remove("candidate_token").apply();
     }
 
     private void requestHealthAccess() {
@@ -216,6 +243,7 @@ public final class MainActivity extends Activity {
         if (busy || !linked()) return;
         String origin = connection.getString("origin", "");
         String token = connection.getString("token", "");
+        String pin = connection.getString("pin", "");
         busy = true;
         show("Syncing today’s overview…", "");
         worker.execute(() -> {
@@ -229,14 +257,14 @@ public final class MainActivity extends Activity {
                     onMain(() -> show("A new day has started", "Tap Sync now to send today’s overview."));
                     return;
                 }
-                Bridge.post(origin, "/v1/overview", token, data);
+                Bridge.post(origin, pin, "/v1/overview", token, data);
                 onMain(() -> show("Overview sent", "Open Health Overview on Jibo to see it."));
             } catch (Exception error) {
                 if (error instanceof Bridge.Rejected rejected && rejected.status == 401) {
-                    connection.edit().remove("origin").remove("token").commit();
+                    connection.edit().remove("origin").remove("pin").remove("token").commit();
                     onMain(() -> show("Phone is no longer linked", "Tap Pair phone on Jibo and scan a new code."));
                 } else {
-                    onMain(() -> show("Couldn’t sync your overview", "Check your Health Connect access and bridge connection, then try again."));
+                    onMain(() -> show("Couldn’t sync your overview", "Check Health Connect access and keep Health Overview open on Jibo."));
                 }
             }
         });
@@ -250,13 +278,13 @@ public final class MainActivity extends Activity {
         });
     }
 
-    private boolean linked() { return connection.contains("token") && connection.contains("origin"); }
+    private boolean linked() { return connection.contains("token") && connection.contains("origin") && connection.contains("pin"); }
 
     private void showOverview() {
         if (hasCandidate()) {
-            show("Finish linking this phone", "Confirm the link to your Jibo Health bridge.");
+            show("Finish linking this phone", "Confirm the link to your Jibo.");
         } else if (!linked()) {
-            show("Pair with Jibo", "Open Health Overview on Jibo, tap Pair phone, then scan the code with your camera.");
+            show("Pair with Jibo", "Open Health Overview on Jibo, tap Pair phone, then scan the code here.");
         } else if (HealthReader.missing(this).size() == 2) {
             show("Phone linked", "Allow access to steps or resting heart rate to send an overview.");
         } else {
@@ -276,6 +304,8 @@ public final class MainActivity extends Activity {
         pair.setVisibility(pairing ? View.VISIBLE : View.GONE);
         pair.setText(hasCandidate() ? "Finish linking" : "Link this phone");
         pair.setEnabled(!busy);
+        scan.setVisibility(pairing ? View.GONE : View.VISIBLE);
+        scan.setEnabled(!busy);
         cancelPair.setVisibility(pairing ? View.VISIBLE : View.GONE);
         cancelPair.setEnabled(!busy);
         allow.setVisibility(!pairing && linked() ? View.VISIBLE : View.GONE);
