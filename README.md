@@ -11,7 +11,7 @@ Jibo shows today’s steps and latest resting heart rate from Apple Health on iP
    - **Google Health**. Tap **Connect Google Health**, choose the Google Account you use in the Google Health app, and review the consent prompt. When the browser says the account is linked, return to Jibo and tap **Refresh**. This option requires the bridge’s [Google Cloud setup](#enable-google-health).
 4. Jibo checks for companion syncs while its overview is open. Tap **Refresh** to check Google Health again or to see a companion sync immediately.
 
-The code can be used once and expires in three minutes. **New code** invalidates the previous code. A bridge keeps one active connection at a time. Linking a replacement removes the previous connection and its snapshot. To remove the active connection and clear its overview, open **Pair phone** on Jibo and tap **Disconnect** twice.
+The code can be used once and expires in three minutes. After opening Google sign-in from a valid code, you have ten minutes to finish consent. **New code** invalidates the previous code. A bridge keeps one active connection at a time. Linking a replacement removes the previous connection and its snapshot. To remove the active connection and clear its overview, open **Pair phone** on Jibo and tap **Disconnect** twice.
 
 On Android, allow the app that records your activity, such as Fitbit, to write the relevant data to Health Connect. Use Android’s Health Connect data screen to check which records are present.
 
