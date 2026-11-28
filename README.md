@@ -1,6 +1,6 @@
 # Health Overview for Jibo
 
-Jibo shows today’s steps and latest resting heart rate from Apple Health on iPhone, Health Connect on Android, or a linked Google Health account. Tap **Read aloud** to hear the available measurements. A dash means that metric is unavailable. The skill uses the same native 5x1 face and speech APIs as the [Pomodoro example](pomodoro/) and targets BEam 3.2.0.
+Jibo shows today’s steps and latest resting heart rate from Apple Health on iPhone, Health Connect on Android, or a linked Google Health account. Tap **Read aloud** to hear the available measurements. A dash means that metric is unavailable. The skill uses native 5x1 face and speech APIs and targets BEam 3.2.0.
 
 ## Pair a phone
 
