@@ -1,10 +1,10 @@
 {
   "name": "@be/health-overview",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Apple Health, Health Connect, and Google Health overview for Jibo",
-  "main": "index.js",
+  "main": "health-overview/index.js",
   "config": { "standalone": true },
-  "jibo": { "main": "index.html", "type": "asset-pack", "display-name": "health-overview", "prompt": "Health Overview" },
+  "jibo": { "main": "health-overview/index.html", "type": "asset-pack", "display-name": "health-overview", "prompt": "Health Overview" },
   "engines": { "node": ">=6.0" },
   "syncDependencies": ["jibo", "@be/be-framework"]
 }

@@ -25,10 +25,13 @@
         <key>CFBundleURLSchemes</key><array><string>jibohealth</string></array>
     </dict></array>
     <key>LSRequiresIPhoneOS</key><true/>
+    <key>NSCameraUsageDescription</key><string>Scan the pairing code shown on your Jibo.</string>
+    <key>NSAppTransportSecurity</key>
+    <dict><key>NSAllowsLocalNetworking</key><true/></dict>
     <key>NSHealthShareUsageDescription</key>
     <string>Read today’s steps and resting heart rate to share an overview with your paired Jibo when you tap Sync now.</string>
     <key>NSLocalNetworkUsageDescription</key>
-    <string>Send the overview to your paired Jibo Health bridge on your local network.</string>
+    <string>Send the overview to your paired Jibo on your local network.</string>
     <key>UIApplicationSceneManifest</key>
     <dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>
     <key>UILaunchScreen</key><dict/>

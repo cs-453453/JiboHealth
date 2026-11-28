@@ -1,7 +1,19 @@
+import CryptoKit
 import Foundation
 import Security
 
+private func isPrivateIPv4(_ host: String) -> Bool {
+    let pieces = host.split(separator: ".", omittingEmptySubsequences: false)
+    let values = pieces.compactMap { UInt8($0) }
+    guard pieces.count == 4, values.count == 4, values.map({ String($0) }).joined(separator: ".") == host else {
+        return false
+    }
+    return values[0] == 10 || (values[0] == 192 && values[1] == 168) ||
+        (values[0] == 172 && (16...31).contains(values[1]))
+}
+
 struct PairingLink: Equatable {
+    let pin: String
     let origin: String
     let code: String
 
@@ -10,22 +22,26 @@ struct PairingLink: Equatable {
             link.scheme == "jibohealth", link.host == "pair",
             let items = link.queryItems,
             let origin = items.first(where: { $0.name == "origin" })?.value,
+            let pin = items.first(where: { $0.name == "pin" })?.value,
+            pin.range(of: "^[a-f0-9]{64}$", options: .regularExpression) != nil,
             let code = items.first(where: { $0.name == "code" })?.value,
             code.range(of: "^[a-f0-9]{32}$", options: .regularExpression) != nil,
             var bridge = URLComponents(string: origin),
-            bridge.scheme == "https", let host = bridge.host, !host.isEmpty,
+            bridge.scheme == "https", let host = bridge.host, isPrivateIPv4(host),
             bridge.user == nil, bridge.password == nil, bridge.query == nil, bridge.fragment == nil,
             bridge.path.isEmpty || bridge.path == "/",
-            bridge.port.map({ (1...65535).contains($0) }) ?? true
+            bridge.port == 17443
         else { return nil }
         bridge.path = ""
         guard let normalized = bridge.url?.absoluteString else { return nil }
+        self.pin = pin
         self.origin = normalized
         self.code = code
     }
 }
 
 struct Connection: Codable {
+    let pin: String
     let origin: String
     let token: String
 }
@@ -34,7 +50,7 @@ enum ConnectionStore {
     private static func key(candidate: Bool) -> [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: "org.jibo.healthoverview.bridge",
+            kSecAttrService as String: "org.jibo.healthoverview.direct",
             kSecAttrAccount as String: candidate ? "candidate" : "phone"
         ]
     }
@@ -75,7 +91,33 @@ enum BridgeError: Error {
     case storage
 }
 
-private final class NoRedirects: NSObject, URLSessionTaskDelegate {
+private final class PinnedJibo: NSObject, URLSessionTaskDelegate {
+    let host: String
+    let pin: String
+
+    init(host: String, pin: String) {
+        self.host = host
+        self.pin = pin
+    }
+
+    func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge,
+                    completionHandler: @escaping @Sendable (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+        let space = challenge.protectionSpace
+        guard space.authenticationMethod == NSURLAuthenticationMethodServerTrust, space.host == host,
+              let trust = space.serverTrust, let chain = SecTrustCopyCertificateChain(trust) as? [SecCertificate],
+              let leaf = chain.first else {
+            completionHandler(.cancelAuthenticationChallenge, nil)
+            return
+        }
+        let fingerprint = SHA256.hash(data: SecCertificateCopyData(leaf) as Data)
+            .map { String(format: "%02x", $0) }.joined()
+        guard fingerprint == pin else {
+            completionHandler(.cancelAuthenticationChallenge, nil)
+            return
+        }
+        completionHandler(.useCredential, URLCredential(trust: trust))
+    }
+
     func urlSession(_ session: URLSession, task: URLSessionTask,
                     willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
                     completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
@@ -84,15 +126,15 @@ private final class NoRedirects: NSObject, URLSessionTaskDelegate {
 }
 
 enum Bridge {
-    private static let session: URLSession = {
+    private static func makeSession(host: String, pin: String) -> URLSession {
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = 8
         config.timeoutIntervalForResource = 12
         config.httpShouldSetCookies = false
         config.httpCookieStorage = nil
         config.urlCache = nil
-        return URLSession(configuration: config, delegate: NoRedirects(), delegateQueue: nil)
-    }()
+        return URLSession(configuration: config, delegate: PinnedJibo(host: host, pin: pin), delegateQueue: nil)
+    }
 
     struct Claim: Encodable {
         let code: String
@@ -112,29 +154,31 @@ enum Bridge {
     }
 
     static func claim(_ link: PairingLink) async throws -> Connection {
-        let response: Credential = try await post(origin: link.origin, route: "/v1/claim", token: nil,
+        let response: Credential = try await post(origin: link.origin, pin: link.pin, route: "/v1/claim", token: nil,
             value: Claim(code: link.code))
         guard response.token.range(of: "^[a-f0-9]{64}$", options: .regularExpression) != nil else {
             throw BridgeError.invalidResponse
         }
-        return Connection(origin: link.origin, token: response.token)
+        return Connection(pin: link.pin, origin: link.origin, token: response.token)
     }
 
     static func confirm(_ candidate: Connection) async throws {
-        let response: Confirmation = try await post(origin: candidate.origin, route: "/v1/confirm",
+        let response: Confirmation = try await post(origin: candidate.origin, pin: candidate.pin, route: "/v1/confirm",
             token: candidate.token, value: [String: String]())
         guard response.linked else { throw BridgeError.invalidResponse }
     }
 
     static func sync(_ overview: HealthOverview, using connection: Connection) async throws {
-        let _: Receipt = try await post(origin: connection.origin, route: "/v1/overview",
+        let _: Receipt = try await post(origin: connection.origin, pin: connection.pin, route: "/v1/overview",
             token: connection.token, value: overview)
     }
 
     private static func post<Input: Encodable, Output: Decodable>(
-        origin: String, route: String, token: String?, value: Input
+        origin: String, pin: String, route: String, token: String?, value: Input
     ) async throws -> Output {
-        guard let url = URL(string: origin + route), url.scheme == "https" else { throw BridgeError.invalidResponse }
+        guard let url = URL(string: origin + route), url.scheme == "https", let host = url.host, isPrivateIPv4(host) else { throw BridgeError.invalidResponse }
+        let session = makeSession(host: host, pin: pin)
+        defer { session.invalidateAndCancel() }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
