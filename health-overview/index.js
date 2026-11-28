@@ -10,6 +10,7 @@ const HealthView = require('./ui');
 const { present } = require('./overview');
 
 const CONFIG = path.join(__dirname, 'config.json');
+const GOOGLE_CONSENT_TTL = 10 * 60 * 1000;
 const GOOGLE_ERRORS = {
     google_setup: 'Google Health setup is incomplete on the bridge.',
     google_reconnect: 'Google Health access expired. Pair again.',
@@ -92,10 +93,17 @@ class HealthOverview extends BeSkill {
         const now = Date.now();
         if (this.pairingView) {
             if (!this.pairing) return;
-            if (this.pairing.expiresAt <= now) {
+            if (now >= this.pairing.expiresAt + GOOGLE_CONSENT_TTL) {
                 this.pairing = null;
                 this.render('Code expired. Tap New code.');
-            } else if (now - this.lastRead >= 2500) this.refresh(false);
+                return;
+            }
+            if (this.pairing.matrix && this.pairing.expiresAt <= now) {
+                this.pairing.matrix = null;
+                this.render('Finish Google sign-in or tap New code.');
+            }
+            const interval = this.pairing.matrix ? 2500 : 15000;
+            if (now - this.lastRead >= interval) this.refresh(false);
         } else {
             if (this.snapshot && !present(this.snapshot, now)) {
                 this.snapshot = null;
