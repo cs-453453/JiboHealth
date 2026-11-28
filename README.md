@@ -1,7 +1,4 @@
 # Health Overview for Jibo
-
-This was made by Codex by OpenAI, and tested by the repo owner.
-
 Jibo displays today’s steps and latest resting heart rate and can read the available measurements aloud. The iPhone app reads Apple Health. The Android app reads Health Connect, including measurements shared by Google Health. The phone sends the overview directly to Jibo over Wi-Fi. The skill targets BEam 3.2.0.
 
 ## Install
@@ -22,3 +19,4 @@ The code expires after three minutes and can be used once. **New code** invalida
 Jibo listens on its private IPv4 Wi-Fi address on TCP port 17443 while the skill is open. Jibo generates its TLS certificate and key in memory when the skill first opens. The QR contains the fingerprint the phone uses to authenticate Jibo’s TLS certificate. Pairing grants one phone permission to send overviews. Jibo clears the measurements when the skill closes, the phone disconnects, or the readings expire. Only the metrics shown on the overview are sent.
 
 The earlier Google Health web sign-in and bridge are available in the [previous revision](https://github.com/cs-453453/JiboHealth/tree/145643077e9b223d2588510f13b99508f5362d77). The Android app uses the data Google Health shares into Health Connect.
+This was made by Codex by OpenAI, and tested by the repo owner.
