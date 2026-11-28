@@ -160,7 +160,9 @@ function handler({ readToken, writeToken, origin, store, google, now = Date.now 
                     const browser = randomBytes(32).toString('hex');
                     const authorization = google.authorization(state);
                     googleFlow = { ...reserved, state, browser, verifier: authorization.verifier, timeZone };
-                    res.setHeader('Set-Cookie', '__Host-jibo_google=' + browser + '; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=180');
+                    const lifetime = Math.max(1, Math.ceil((reserved.expiresAt - now()) / 1000));
+                    res.setHeader('Set-Cookie', '__Host-jibo_google=' + browser +
+                        '; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=' + lifetime);
                     return redirect(authorization.url);
                 }
                 case 'GET /pair/google/callback': {

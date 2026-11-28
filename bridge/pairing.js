@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const QRCode = require('qrcode');
 
 const PAIRING_TTL = 3 * 60 * 1000;
+const GOOGLE_CONSENT_TTL = 10 * 60 * 1000;
 const PHONE_PROVIDERS = new Set(['apple-health', 'health-connect']);
 
 function token() { return crypto.randomBytes(32).toString('hex'); }
@@ -105,7 +106,7 @@ function createPairing({ origin, store, now }) {
         },
         reserveGoogle(code) {
             if (!validCode(code)) return null;
-            pending = { provider: 'google-health', id: pending.id, expiresAt: pending.expiresAt };
+            pending = { provider: 'google-health', id: pending.id, expiresAt: now() + GOOGLE_CONSENT_TTL };
             return { id: pending.id, expiresAt: pending.expiresAt };
         },
         linkGoogle(id, grant, timeZone) {
