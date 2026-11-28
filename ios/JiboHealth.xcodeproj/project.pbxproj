@@ -7,12 +7,16 @@
         4E5305209462000000000001 = {isa = PBXBuildFile; fileRef = 4E5305209462000000000011; };
         4E5305209462000000000002 = {isa = PBXBuildFile; fileRef = 4E5305209462000000000012; };
         4E5305209462000000000003 = {isa = PBXBuildFile; fileRef = 4E5305209462000000000013; };
+        4E5305209462000000000004 = {isa = PBXBuildFile; fileRef = 4E5305209462000000000017; };
+        4E5305209462000000000005 = {isa = PBXBuildFile; fileRef = 4E5305209462000000000018; };
         4E5305209462000000000011 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JiboHealthApp.swift; sourceTree = "<group>"; };
         4E5305209462000000000012 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bridge.swift; sourceTree = "<group>"; };
         4E5305209462000000000013 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthReader.swift; sourceTree = "<group>"; };
         4E5305209462000000000014 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
         4E5305209462000000000015 = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = JiboHealth.entitlements; sourceTree = "<group>"; };
         4E5305209462000000000016 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Jibo Health.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+        4E5305209462000000000017 = {isa = PBXFileReference; lastKnownFileType = image.png; path = "JiboHealthIcon@2x.png"; sourceTree = "<group>"; };
+        4E5305209462000000000018 = {isa = PBXFileReference; lastKnownFileType = image.png; path = "JiboHealthIcon@3x.png"; sourceTree = "<group>"; };
         4E5305209462000000000020 = {
             isa = PBXGroup;
             children = (4E5305209462000000000021, 4E5305209462000000000022);
@@ -20,7 +24,7 @@
         };
         4E5305209462000000000021 = {
             isa = PBXGroup;
-            children = (4E5305209462000000000011, 4E5305209462000000000012, 4E5305209462000000000013, 4E5305209462000000000014, 4E5305209462000000000015);
+            children = (4E5305209462000000000011, 4E5305209462000000000012, 4E5305209462000000000013, 4E5305209462000000000014, 4E5305209462000000000015, 4E5305209462000000000017, 4E5305209462000000000018);
             path = JiboHealth;
             sourceTree = "<group>";
         };
@@ -42,7 +46,7 @@
         };
         4E5305209462000000000032 = {
             isa = PBXResourcesBuildPhase; buildActionMask = 2147483647;
-            files = (); runOnlyForDeploymentPostprocessing = 0;
+            files = (4E5305209462000000000004, 4E5305209462000000000005); runOnlyForDeploymentPostprocessing = 0;
         };
         4E5305209462000000000040 = {
             isa = PBXNativeTarget;
