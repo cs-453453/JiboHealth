@@ -376,7 +376,7 @@ test('Google Health QR uses browser-bound OAuth with PKCE and reads the v4 daily
                 }
                 assert.equal(endpoint.pathname, '/v4/users/me/dataTypes/daily-resting-heart-rate/dataPoints:reconcile');
                 assert.equal(endpoint.searchParams.get('filter'),
-                    'dailyRestingHeartRate.date >= "2026-05-09" AND dailyRestingHeartRate.date < "2026-05-10"');
+                    'daily_resting_heart_rate.date >= "2026-05-09" AND daily_resting_heart_rate.date < "2026-05-10"');
                 return Response.json({ dataPoints: [{ dailyRestingHeartRate: { date: civil, beatsPerMinute: '58' } }] });
             }
         })
@@ -429,4 +429,27 @@ test('Google Health QR uses browser-bound OAuth with PKCE and reads the v4 daily
     const disconnected = await bridge.send('POST', '/v1/google/refresh', robot);
     assert.equal(disconnected.data.googleError, 'google_reconnect');
     assert.equal(disconnected.data.snapshot, null);
+});
+
+test('disconnect stops an in-flight Google Health refresh from restoring readings', async t => {
+    const cloud = {
+        provider: 'google-health', id: 'c'.repeat(32), grant: 'encrypted-grant', timeZone: 'UTC'
+    };
+    let startRead;
+    let finishRead;
+    const started = new Promise(resolve => { startRead = resolve; });
+    const response = new Promise(resolve => { finishRead = resolve; });
+    const bridge = await start(t, {
+        store: { load: () => cloud, save() {} },
+        google: () => ({ read: () => { startRead(); return response; } })
+    });
+    const inFlight = bridge.send('POST', '/v1/google/refresh', robot);
+    await started;
+    try {
+        assert.equal((await bridge.send('DELETE', '/v1/phone', robot)).status, 200);
+    } finally {
+        finishRead({ data: { steps: 8000 }, day });
+    }
+    assert.deepEqual((await inFlight).data, { phone: null, snapshot: null, googleError: null });
+    assert.deepEqual((await bridge.send('GET', '/v1/state', robot)).data, { phone: null, snapshot: null });
 });
