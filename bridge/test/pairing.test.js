@@ -397,7 +397,8 @@ test('Google Health QR uses browser-bound OAuth with PKCE and reads the v4 daily
     assert.equal((await bridge.send('POST', '/v1/claim', null, { code: pair.code, provider: 'apple-health' })).status, 410);
 
     const cookie = auth.headers['set-cookie'][0];
-    assert.match(cookie, /Secure; HttpOnly; SameSite=Lax; Path=\//);
+    assert.match(cookie, /Secure; HttpOnly; SameSite=Lax; Path=\/; Max-Age=600/);
+    bridge.advance(3 * 60 * 1000);
     const state = oauth.searchParams.get('state');
     const callback = '/pair/google/callback?code=stub-code&state=' + state;
     const resultPath = async (route, headers) => {
@@ -421,7 +422,7 @@ test('Google Health QR uses browser-bound OAuth with PKCE and reads the v4 daily
     assert.equal(result.status, 200);
     assert.deepEqual(result.data, {
         phone: { provider: 'google-health', id: pair.id },
-        snapshot: { steps: 0, restingHeartRate: 58, day, provider: 'google-health', syncedAt: Date.UTC(2026, 4, 9, 16) },
+        snapshot: { steps: 0, restingHeartRate: 58, day, provider: 'google-health', syncedAt: Date.UTC(2026, 4, 9, 16, 3) },
         googleError: null
     });
     assert.equal(healthCalls, 3);
