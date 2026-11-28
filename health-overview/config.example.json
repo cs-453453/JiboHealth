@@ -1,0 +1,4 @@
+{
+  "url": "https://health-bridge.example.net:8443/v1/overview",
+  "token": "replace-with-HEALTH_READ_TOKEN"
+}
