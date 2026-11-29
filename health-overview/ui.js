@@ -7,6 +7,9 @@ class HealthView {
         this.overview = [];
         this.setup = [];
         this.bluetooth = [];
+        this.profiles = [];
+        this.firstRun = [];
+        this.appleEntry = [];
         const components = [];
         const label = (mode, id, text, x, y, size, color) => {
             mode.push(id);
@@ -16,17 +19,17 @@ class HealthView {
                 style: { fontFamily: 'Proxima Nova Soft', fontSize: size, fill: color || '#FFFFFF' }
             });
         };
-        const button = (mode, id, icon, x, text, action) => {
+        const button = (mode, id, icon, x, text, action, y = 490, scale = 0.5) => {
             mode.push(id);
             components.push({
                 type: 'ActionButton', id,
                 iconSrc: 'core://resources/actionIcons/' + icon + '.png',
                 colors: [0x186A64, 0x114642],
-                position: { x: x - 64, y: 490 },
-                transform: { scaleX: 0.5, scaleY: 0.5 },
+                position: { x: x - 128 * scale, y },
+                transform: { scaleX: scale, scaleY: scale },
                 action: { type: views.ActionData.CALLBACK, data: { callback: action } }
             });
-            label(mode, id + 'Caption', text, x, 653, 28);
+            label(mode, id + 'Caption', text, x, y + 326 * scale, 28);
         };
         label([], 'title', 'Health Overview', 640, 103, 54);
         label(this.overview, 'source', '', 640, 172, 27, '#82E7BF');
@@ -39,7 +42,7 @@ class HealthView {
         label(this.overview, 'pressure', '', 640, 500, 28, '#82E7BF');
         button(this.overview, 'cuff', 'restart', 235, 'Bluetooth cuff', actions.cuff);
         button(this.overview, 'speak', 'play', 505, 'Read aloud', actions.speak);
-        button(this.overview, 'pair', 'restart', 775, 'Pair phone', actions.pair);
+        button(this.overview, 'pair', 'restart', 775, 'Phone setup', actions.setup);
         button(this.overview, 'done', 'stop', 1045, 'Done', actions.done);
 
         label(this.setup, 'pairStatus', '', 640, 471, 30, '#D5DFDE');
@@ -53,6 +56,29 @@ class HealthView {
         button(this.bluetooth, 'cuffNext', 'restart', 505, 'Next', actions.cuffNext);
         button(this.bluetooth, 'cuffUse', 'play', 775, 'Pair cuff', actions.cuffUse);
         button(this.bluetooth, 'cuffBack', 'stop', 1045, 'Back', actions.back);
+
+        label(this.profiles, 'profileName', '', 640, 280, 50, '#82E7BF');
+        label(this.profiles, 'profileStatus', '', 640, 395, 28, '#D5DFDE');
+        button(this.profiles, 'profileNext', 'restart', 345, 'Next', actions.profileNext);
+        button(this.profiles, 'profileUse', 'play', 640, 'Select', actions.profileUse);
+        button(this.profiles, 'profileDone', 'stop', 935, 'Done', actions.done);
+
+        label(this.firstRun, 'setupStatus', '', 640, 471, 28, '#D5DFDE');
+        button(this.firstRun, 'setupAndroid', 'play', 345, 'Android', actions.androidSetup);
+        button(this.firstRun, 'setupApple', 'play', 640, 'iPhone', actions.appleSetup);
+        button(this.firstRun, 'setupBack', 'stop', 935, 'Back', actions.back);
+        button(this.firstRun, 'setupPair', 'play', 345, 'Pair Android', actions.pair);
+        button(this.firstRun, 'setupAppleEntry', 'play', 640, 'Enter steps', actions.appleEntry);
+
+        label(this.appleEntry, 'appleValue', '', 640, 190, 50, '#82E7BF');
+        label(this.appleEntry, 'appleStatus', '', 640, 245, 27, '#D5DFDE');
+        for (let digit = 0; digit < 10; digit += 1) {
+            button(this.appleEntry, 'digit' + digit, 'play', 360 + (digit % 5) * 140,
+                String(digit), () => actions.appleDigit(String(digit)), 275 + Math.floor(digit / 5) * 108, 0.31);
+        }
+        button(this.appleEntry, 'appleErase', 'restart', 345, 'Erase digit', actions.appleErase, 500, 0.4);
+        button(this.appleEntry, 'appleSave', 'play', 640, 'Save steps', actions.appleSave, 500, 0.4);
+        button(this.appleEntry, 'appleBack', 'stop', 935, 'Back', actions.back, 500, 0.4);
 
         return {
             viewConfig: { type: 'View', id: 'health-overview', category: 'gui', ignoreSwipeDown: true, transitionStageOnly: true },
@@ -84,13 +110,42 @@ class HealthView {
         });
     }
 
-    showOverview(data, provider, message, pressure) {
-        this.visible(this.setup, false);
-        this.visible(this.bluetooth, false);
-        this.visible(this.overview, true);
+    showMode(mode, title) {
+        [this.overview, this.setup, this.bluetooth, this.profiles, this.firstRun, this.appleEntry]
+            .forEach(group => this.visible(group, group === mode));
         this.qr.clear();
-        this.text('title', 'Health Overview');
-        this.text('source', SOURCES[provider] || '');
+        this.text('title', title);
+    }
+
+    showProfiles(profile, count, index, message) {
+        this.showMode(this.profiles, 'Who is using Jibo Health?');
+        this.text('profileName', profile ? profile.name + ' (' + (index + 1) + '/' + count + ')' : '');
+        this.text('profileStatus', message);
+        this.visible(['profileNext', 'profileNextCaption'], count > 1);
+        this.visible(['profileUse', 'profileUseCaption'], !!profile);
+    }
+
+    showSetup(platform, matrix) {
+        this.showMode(this.firstRun, 'Phone setup');
+        const choose = platform === 'choose';
+        this.visible(['setupAndroid', 'setupAndroidCaption', 'setupApple', 'setupAppleCaption'], choose);
+        this.visible(['setupPair', 'setupPairCaption'], platform === 'android');
+        this.visible(['setupAppleEntry', 'setupAppleEntryCaption'], platform === 'apple');
+        this.text('setupStatus', choose ? 'Choose your phone, or go back to use the cuff.' :
+            'Scan for the download and setup instructions.');
+        this.drawQR(matrix);
+    }
+
+    showAppleEntry(code, message) {
+        this.showMode(this.appleEntry, 'Apple Health');
+        this.text('appleValue', code || '—');
+        this.text('appleStatus', message || 'Enter the steps shown by the shortcut.');
+    }
+
+    showOverview(data, provider, message, pressure, profile) {
+        this.showMode(this.overview, 'Health Overview');
+        this.text('source', [profile, SOURCES[provider]].filter(Boolean).join(' · '));
+        this.text('stepsTitle', provider === 'apple-health' ? 'Step samples today' : 'Steps today');
         this.text('stepsValue', data && data.lines[0] ? data.lines[0].display : '—');
         this.text('heartValue', data && data.lines[1] ? data.lines[1].display : '—');
         this.text('status', message || (data ? 'Synced at ' + data.time : 'Pair a phone to share your overview.'));
@@ -100,14 +155,10 @@ class HealthView {
     }
 
     showCuff(device, message, count, index, busy, paired) {
-        this.visible(this.overview, false);
-        this.visible(this.setup, false);
-        this.visible(this.bluetooth, true);
+        this.showMode(this.bluetooth, 'Bluetooth cuff');
         this.visible(['cuffNext', 'cuffNextCaption'], !busy && count > 1);
         this.visible(['cuffUse', 'cuffUseCaption'], !busy && !!device);
         this.visible(['cuffScan', 'cuffScanCaption'], !busy);
-        this.qr.clear();
-        this.text('title', 'Bluetooth cuff');
         this.text('cuffDevice', device ? device.name + ' · ' + device.address.slice(-4) +
             (count > 1 ? ' (' + (index + 1) + '/' + count + ')' : '') : '');
         this.text('cuffStatus', message);
@@ -115,13 +166,13 @@ class HealthView {
     }
 
     showPairing(matrix, message, connected) {
-        this.visible(this.bluetooth, false);
-        this.visible(this.overview, false);
-        this.visible(this.setup, true);
+        this.showMode(this.setup, 'Pair a phone');
         this.visible(['disconnect', 'disconnectCaption'], connected);
-        this.text('title', 'Pair a phone');
         this.text('pairStatus', message);
-        this.qr.clear();
+        this.drawQR(matrix);
+    }
+
+    drawQR(matrix) {
         if (!matrix) return;
 
         const moduleSize = Math.floor(326 / (matrix.length + 8));

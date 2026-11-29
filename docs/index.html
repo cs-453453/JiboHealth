@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Set up JiboHealth</title>
+<style>
+:root { color-scheme: dark; font: 1rem/1.55 system-ui, sans-serif; background: #071715; color: #f6fffc }
+body { max-width: 40rem; margin: 0 auto; padding: 3rem 1.25rem }
+h1 { font-size: 2.25rem; line-height: 1.15 }
+h2 { font-size: 1.45rem }
+a { color: #99ecd1 }
+section { padding: 1rem 1.5rem; margin: 1.25rem 0; background: #102a26; border-radius: .75rem }
+section:target { outline: 2px solid #99ecd1 }
+ol { padding-inline-start: 1.5rem }
+</style>
+</head>
+<body>
+<main>
+<h1>Set up JiboHealth</h1>
+<p>Open Health Overview on Jibo and choose your profile from BEam People.</p>
+<section id="android">
+<h2>Android · Health Connect</h2>
+<p><a href="https://github.com/cs-453453/JiboHealth/releases/latest/download/JiboHealth-jrg.apk">Download the latest signed Android APK</a></p>
+<ol>
+<li>Install the APK and open Jibo Health. Allow the requested Health Connect permissions.</li>
+<li>On Jibo, choose Android and tap <strong>Pair Android</strong>. Use the app to scan the new pairing code.</li>
+<li>On your phone, tap <strong>Sync now</strong> while your profile is open on Jibo.</li>
+</ol>
+</section>
+<section id="apple">
+<h2>iPhone · Apple Health</h2>
+<p>Use Shortcuts to read today’s step samples. Your iPhone shows the count and you enter it on Jibo. Health data stays off this website.</p>
+<p><a href="JiboHealth-Apple-Health.shortcut" download>Download the Apple Health shortcut source</a>. If your iPhone requires a signed shortcut, use the steps below to make it in Shortcuts.</p>
+<ol>
+<li>In Shortcuts, create a shortcut called <strong>JiboHealth Apple Health</strong>.</li>
+<li>Add <strong>Find Health Samples</strong>. Set the type to <strong>Steps</strong> and the start date to <strong>Today</strong>.</li>
+<li>Add <strong>Get Details of Health Sample</strong> and choose <strong>Value</strong>. Add <strong>Calculate Statistics</strong>, choose <strong>Sum</strong>, then add <strong>Show Result</strong>.</li>
+<li>Run the shortcut and allow read access to steps. On Jibo, choose iPhone and tap <strong>Enter steps</strong>.</li>
+</ol>
+<p>Totals from overlapping phone and watch samples can differ from the total in Apple Health.</p>
+</section>
+<p><a href="https://github.com/cs-453453/JiboHealth">JiboHealth on GitHub</a></p>
+</main>
+</body>
+</html>
