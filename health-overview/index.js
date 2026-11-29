@@ -1,6 +1,9 @@
 'use strict';
 
 const jibo = require('jibo');
+const { execFile } = require('child_process');
+const path = require('path');
+const parseMeasurement = require('./blood-pressure');
 const BeSkill = require('@be/be-framework').BeSkill;
 const lifecycle = require('./touch-lifecycle');
 const Receiver = require('./receiver');
@@ -29,6 +32,7 @@ class HealthOverview extends BeSkill {
         this.message = '';
         try { this.receiver.start(); }
         catch (_) { this.message = 'Direct sync unavailable. Check Wi-Fi and the skill package.'; }
+        this.pressure = null;
         this.pairing = null;
         this.pairingView = false;
         this.disconnectArmed = false;
@@ -37,6 +41,7 @@ class HealthOverview extends BeSkill {
         const views = jibo.face.views;
         const view = this.view = lifecycle.prepareView(views.createView('View', this.ui.config(views, {
             speak: () => this.speak(),
+            cuff: () => this.readCuff(),
             pair: () => this.beginPairing(),
             back: () => this.back(),
             disconnect: () => this.disconnect(),
@@ -80,7 +85,31 @@ class HealthOverview extends BeSkill {
         }
         const data = present(snapshot, Date.now());
         this.ui.showOverview(data, phone && phone.provider,
-            message || this.message || (!data && phone ? 'Open Jibo Health on your phone and tap Sync now.' : ''));
+            message || this.message || (!data && phone ? 'Open Jibo Health on your phone and tap Sync now.' : ''),
+            this.pressure);
+    }
+
+    readCuff() {
+        if (this.leaving || this.cuffRequest) return;
+        this.render('Waiting for the paired blood pressure monitor…');
+        const results = {
+            configuration: 'Configure one paired cuff for Jibo first.',
+            connect: 'Could not connect to the cuff. Wake it and try again.',
+            unpaired: 'Pair a compatible blood pressure monitor with Jibo first.',
+            timeout: 'No reading received. Wake the cuff and try again.',
+            unavailable: 'Built-in Bluetooth unavailable. Check BEnch Bluetooth.'
+        };
+        const request = this.cuffRequest = execFile('/usr/bin/python', [path.join(__dirname, 'read-cuff.py')],
+            { timeout: 76000, maxBuffer: 1024 }, (error, output) => {
+                if (this.cuffRequest !== request) return;
+                this.cuffRequest = null;
+                if (this.leaving || this.pairingView) return;
+                const result = error ? 'unavailable' : output.trim();
+                const reading = parseMeasurement(result);
+                if (reading) this.pressure = reading;
+                this.render(reading ? 'Blood pressure received.' :
+                    (Object.prototype.hasOwnProperty.call(results, result) ? results[result] : 'No valid blood pressure reading.'));
+            });
     }
 
     beginPairing() {
@@ -116,11 +145,14 @@ class HealthOverview extends BeSkill {
     speak() {
         if (this.leaving || this.speaking) return;
         const data = present(this.receiver.snapshot, Date.now());
-        if (!data) return;
+        if (!data && !this.pressure) return;
+        const pressure = this.pressure;
+        const words = [data && data.speech, pressure && ('The blood pressure reading received is ' +
+            pressure.systolic + ' over ' + pressure.diastolic + ' millimeters of mercury.')];
         const speech = {};
         this.speaking = speech;
         const finish = () => { if (this.speaking === speech) this.speaking = null; };
-        try { Promise.resolve(jibo.tts.speak(data.speech)).then(finish, finish); }
+        try { Promise.resolve(jibo.tts.speak(words.filter(Boolean).join(' '))).then(finish, finish); }
         catch (_) { finish(); }
     }
 
@@ -147,6 +179,9 @@ class HealthOverview extends BeSkill {
         const closing = this.closing = { finished: false, error: null, callbacks: [done] };
         this.leaving = true;
         clearInterval(this.clock);
+        if (this.cuffRequest) this.cuffRequest.kill('SIGINT');
+        this.cuffRequest = null;
+        this.pressure = null;
         this.pairing = null;
         if (this.receiver) this.receiver.stop();
         this.stopSpeaking();

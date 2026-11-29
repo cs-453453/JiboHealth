@@ -35,9 +35,11 @@ class HealthView {
         label(this.overview, 'heartValue', '—', 895, 337, 82);
         label(this.overview, 'heartUnit', 'BPM · LATEST TODAY', 895, 403, 22, '#D5DFDE');
         label(this.overview, 'status', '', 640, 458, 30, '#D5DFDE');
-        button(this.overview, 'speak', 'play', 345, 'Read aloud', actions.speak);
-        button(this.overview, 'pair', 'restart', 640, 'Pair phone', actions.pair);
-        button(this.overview, 'done', 'stop', 935, 'Done', actions.done);
+        label(this.overview, 'pressure', '', 640, 500, 28, '#82E7BF');
+        button(this.overview, 'cuff', 'restart', 235, 'Read cuff', actions.cuff);
+        button(this.overview, 'speak', 'play', 505, 'Read aloud', actions.speak);
+        button(this.overview, 'pair', 'restart', 775, 'Pair phone', actions.pair);
+        button(this.overview, 'done', 'stop', 1045, 'Done', actions.done);
 
         label(this.setup, 'pairStatus', '', 640, 471, 30, '#D5DFDE');
         button(this.setup, 'newCode', 'restart', 345, 'New code', actions.pair);
@@ -74,7 +76,7 @@ class HealthView {
         });
     }
 
-    showOverview(data, provider, message) {
+    showOverview(data, provider, message, pressure) {
         this.visible(this.setup, false);
         this.visible(this.overview, true);
         this.qr.clear();
@@ -83,8 +85,9 @@ class HealthView {
         this.text('stepsValue', data && data.lines[0] ? data.lines[0].display : '—');
         this.text('heartValue', data && data.lines[1] ? data.lines[1].display : '—');
         this.text('status', message || (data ? 'Synced at ' + data.time : 'Pair a phone to share your overview.'));
+        this.text('pressure', pressure ? 'Blood pressure · ' + pressure.systolic + '/' + pressure.diastolic + ' mmHg' : '');
         const speak = this.view.getComponentById('speak');
-        if (speak.lockInput) speak.lockInput(!data);
+        if (speak.lockInput) speak.lockInput(!data && !pressure);
     }
 
     showPairing(matrix, message, connected) {
