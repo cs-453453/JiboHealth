@@ -1,9 +1,9 @@
 {
     "name": "Health Overview",
-    "version": "1.4.2",
+    "version": "1.4.3",
     "supported": "3.2.0",
     "type": "skill",
-    "permissions": ["local-network"],
+    "permissions": ["local-network", "jibo-apis"],
     "themes": false,
     "buttonColor": "#5CE0B5 #186A64"
 }
