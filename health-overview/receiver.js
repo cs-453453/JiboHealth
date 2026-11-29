@@ -6,6 +6,7 @@ const os = require('os');
 const forge = require('./vendor/forge.min.js');
 const qr = require('./vendor/qrcode');
 const { normalize } = require('./overview');
+const { version } = require('../package.json');
 
 const PORT = 17443;
 const TTL = 180000;
@@ -21,7 +22,14 @@ forge.random.getBytes = (count, callback) => {
 const hash = value => crypto.createHash('sha256').update(value).digest();
 
 function matches(expected, value) {
-    return !!expected && typeof value === 'string' && crypto.timingSafeEqual(expected, hash(value));
+    if (!expected || typeof value !== 'string') return false;
+    const actual = hash(value);
+    if (typeof crypto.timingSafeEqual === 'function') return crypto.timingSafeEqual(expected, actual);
+
+    // Older Jibo runtimes lack timingSafeEqual. Compare all 32 digest bytes.
+    let difference = 0;
+    for (let i = 0; i < actual.length; i += 1) difference |= expected[i] ^ actual[i];
+    return difference === 0;
 }
 
 function lanAddress() {
@@ -100,6 +108,10 @@ class Receiver {
             this.stop();
             this.onChange('Could not start direct sync. Reopen Health Overview.');
         });
+        server.on('clientError', (_, socket) => {
+            socket.destroy();
+            if (this.pending) this.onChange('Phone connected, but its request could not be read.');
+        });
         server.listen(PORT, host);
     }
 
@@ -134,8 +146,15 @@ class Receiver {
 
     request(req, res) {
         const send = (status, value) => {
-            res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', Connection: 'close' });
-            res.end(JSON.stringify(value));
+            const payload = JSON.stringify(value);
+            res.writeHead(status, {
+                'Content-Type': 'application/json',
+                'Content-Length': Buffer.byteLength(payload),
+                'X-JiboHealth-Version': version,
+                'Cache-Control': 'no-store',
+                Connection: 'close'
+            });
+            res.end(payload);
         };
         const reject = status => send(status, { error: status });
         if (req.method !== 'POST') return reject(405);
@@ -154,8 +173,44 @@ class Receiver {
         }
         const claim = req.url === '/v1/claim';
         if (!claim && req.url !== '/v1/overview') return reject(404);
-        if (!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] || '')) return reject(415);
+        const handleClaim = (code, provider) => {
+            const pending = this.pending;
+            if (!pending || pending.expiresAt <= Date.now() || !matches(pending.codeHash, code) ||
+                (provider !== 'apple-health' && provider !== 'health-connect')) return reject(410);
+            const next = crypto.randomBytes(32).toString('hex');
+            this.pending = { tokenHash: hash(next), provider, expiresAt: pending.expiresAt };
+            send(200, { token: next });
+            this.onChange('Code accepted. Waiting for the phone to confirm…');
+        };
+        const handleOverview = body => {
+            if (!(this.phone && matches(this.phone.tokenHash, credential))) return reject(401);
+            const metrics = normalize(body);
+            if (!metrics || typeof body.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(body.day)) return reject(400);
+            const syncedAt = Date.now();
+            this.snapshot = Object.assign(metrics, { provider: this.phone.provider, day: body.day, syncedAt });
+            send(200, { syncedAt });
+            this.onChange();
+        };
+
+        // The mobile clients send small messages in headers so an incomplete
+        // request body cannot prevent the skill from processing them.
+        if (claim && /^JiboPair(?:Android)? /.test(req.headers.authorization || '')) {
+            const pairing = req.headers.authorization.match(/^(JiboPair|JiboPairAndroid) ([0-9a-f]{32})$/);
+            if (!pairing) return reject(410);
+            const provider = pairing[1] === 'JiboPairAndroid' ? 'health-connect' : 'apple-health';
+            return handleClaim(pairing[2], provider);
+        }
         if (!claim && !(this.phone && matches(this.phone.tokenHash, credential))) return reject(401);
+        const encodedOverview = req.headers['jibo-overview'];
+        if (!claim && encodedOverview !== undefined) {
+            if (typeof encodedOverview !== 'string' || encodedOverview.length > 512 ||
+                !/^[A-Za-z0-9+/]+={0,2}$/.test(encodedOverview)) return reject(400);
+            let body;
+            try { body = JSON.parse(Buffer.from(encodedOverview, 'base64').toString('utf8')); }
+            catch (_) { return reject(400); }
+            return handleOverview(body);
+        }
+        if (!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] || '')) return reject(415);
         let chunks = [];
         let size = 0;
         req.on('error', () => { chunks = null; });
@@ -173,21 +228,8 @@ class Receiver {
             try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); }
             catch (_) { return reject(400); }
             if (!body) return reject(400);
-            if (claim) {
-                const pending = this.pending;
-                if (!pending || pending.expiresAt <= Date.now() || !matches(pending.codeHash, body.code) ||
-                    (body.provider !== 'apple-health' && body.provider !== 'health-connect')) return reject(410);
-                const next = crypto.randomBytes(32).toString('hex');
-                this.pending = { tokenHash: hash(next), provider: body.provider, expiresAt: pending.expiresAt };
-                return send(200, { token: next });
-            }
-            if (!(this.phone && matches(this.phone.tokenHash, credential))) return reject(401);
-            const metrics = normalize(body);
-            if (!metrics || typeof body.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(body.day)) return reject(400);
-            const syncedAt = Date.now();
-            this.snapshot = Object.assign(metrics, { provider: this.phone.provider, day: body.day, syncedAt });
-            send(200, { syncedAt });
-            this.onChange();
+            if (claim) return handleClaim(body.code, body.provider);
+            return handleOverview(body);
         });
     }
 }

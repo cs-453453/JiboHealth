@@ -177,14 +177,13 @@ public final class MainActivity extends Activity {
                 String pin = connection.getString("candidate_pin", scannedPin);
                 String token = hasCandidate() ? connection.getString("candidate_token", null) : null;
                 if (token == null) {
-                    JSONObject body = new JSONObject().put("code", code).put("provider", "health-connect");
-                    token = Bridge.post(origin, pin, "/v1/claim", null, body).getString("token");
+                    token = Bridge.claim(origin, pin, code).getString("token");
                     if (!token.matches("[0-9a-f]{64}") ||
                         !connection.edit().putString("candidate_origin", origin).putString("candidate_pin", pin).putString("candidate_token", token).commit()) {
                         throw new IllegalStateException();
                     }
                 }
-                if (!Bridge.post(origin, pin, "/v1/confirm", token, null).getBoolean("linked")) {
+                if (!Bridge.confirm(origin, pin, token).getBoolean("linked")) {
                     throw new IllegalStateException();
                 }
                 if (!connection.edit().putString("origin", origin).putString("pin", pin).putString("token", token)
@@ -203,6 +202,12 @@ public final class MainActivity extends Activity {
                         pendingOrigin = null;
                         discardCandidate();
                         show("Pairing code expired", "Tap Pair phone on Jibo to create a new code.");
+                    } else if (error instanceof javax.net.ssl.SSLException) {
+                        show("Couldn’t verify Jibo’s secure connection", "Open Health Overview and scan a fresh QR code.");
+                    } else if (error instanceof Bridge.Rejected rejected) {
+                        show("Jibo rejected the pairing request", "HTTP " + rejected.status + ". Try a fresh QR code.");
+                    } else if (error instanceof org.json.JSONException) {
+                        show("Jibo returned an invalid pairing reply", "Try a fresh QR code.");
                     } else {
                         show("Couldn’t link your phone", "Keep Health Overview open on Jibo and check that both devices are on the same Wi-Fi.");
                     }
@@ -257,7 +262,7 @@ public final class MainActivity extends Activity {
                     onMain(() -> show("A new day has started", "Tap Sync now to send today’s overview."));
                     return;
                 }
-                Bridge.post(origin, pin, "/v1/overview", token, data);
+                Bridge.sync(origin, pin, token, data);
                 onMain(() -> show("Overview sent", "Open Health Overview on Jibo to see it."));
             } catch (Exception error) {
                 if (error instanceof Bridge.Rejected rejected && rejected.status == 401) {

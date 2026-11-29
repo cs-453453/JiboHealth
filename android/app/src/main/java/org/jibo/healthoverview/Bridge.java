@@ -2,18 +2,20 @@ package org.jibo.healthoverview;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.URI;
 import java.net.Proxy;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
+import java.util.Base64;
+import javax.net.ssl.HttpsURLConnection;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManager;
 import javax.net.ssl.X509TrustManager;
-import java.net.URISyntaxException;
-import java.nio.charset.StandardCharsets;
-import javax.net.ssl.HttpsURLConnection;
+
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -77,8 +79,33 @@ final class Bridge {
         }
     }
 
-    static JSONObject post(String origin, String pin, String route, String token, JSONObject body)
-        throws IOException, JSONException {
+    static JSONObject claim(String origin, String pin, String code) throws IOException, JSONException {
+        try {
+            return post(origin, pin, "/v1/claim", "JiboPairAndroid " + code, null, null);
+        } catch (Rejected error) {
+            if (error.status != 415) throw error;
+            JSONObject body = new JSONObject().put("code", code).put("provider", "health-connect");
+            return post(origin, pin, "/v1/claim", null, null, body);
+        }
+    }
+
+    static JSONObject confirm(String origin, String pin, String token) throws IOException, JSONException {
+        return post(origin, pin, "/v1/confirm", "Bearer " + token, null, null);
+    }
+
+    static void sync(String origin, String pin, String token, JSONObject body) throws IOException, JSONException {
+        String authorization = "Bearer " + token;
+        String encoded = Base64.getEncoder().encodeToString(body.toString().getBytes(StandardCharsets.UTF_8));
+        try {
+            post(origin, pin, "/v1/overview", authorization, encoded, null);
+        } catch (Rejected error) {
+            if (error.status != 415) throw error;
+            post(origin, pin, "/v1/overview", authorization, null, body);
+        }
+    }
+
+    private static JSONObject post(String origin, String pin, String route, String authorization,
+                                   String overview, JSONObject body) throws IOException, JSONException {
         URI uri = URI.create(origin + route);
         if (!"https".equals(uri.getScheme()) || !isPrivateIPv4(uri.getHost()) || uri.getPort() != 17443) {
             throw new IOException("Invalid Jibo address");
@@ -91,19 +118,24 @@ final class Bridge {
             connection.setReadTimeout(8000);
             connection.setUseCaches(false);
             connection.setRequestMethod("POST");
-            connection.setRequestProperty("Content-Type", "application/json");
             connection.setRequestProperty("Accept", "application/json");
-            if (token != null) connection.setRequestProperty("Authorization", "Bearer " + token);
-            byte[] payload = body == null ? new byte[0] : body.toString().getBytes(StandardCharsets.UTF_8);
-            connection.setFixedLengthStreamingMode(payload.length);
-            connection.setDoOutput(true);
-            try (var output = connection.getOutputStream()) {
-                output.write(payload);
+            connection.setRequestProperty("Connection", "close");
+            if (authorization != null) connection.setRequestProperty("Authorization", authorization);
+            if (overview != null) connection.setRequestProperty("Jibo-Overview", overview);
+            if (body != null) {
+                connection.setRequestProperty("Content-Type", "application/json");
+                byte[] payload = body.toString().getBytes(StandardCharsets.UTF_8);
+                connection.setFixedLengthStreamingMode(payload.length);
+                connection.setDoOutput(true);
+                try (var output = connection.getOutputStream()) {
+                    output.write(payload);
+                }
             }
             int status = connection.getResponseCode();
             if (status != 200) throw new Rejected(status);
             try (InputStream input = connection.getInputStream()) {
                 byte[] response = input.readNBytes(2049);
+                if (response.length == 0) throw new IOException("Jibo returned an empty reply");
                 if (response.length > 2048) throw new IOException("Jibo response too large");
                 return new JSONObject(new String(response, StandardCharsets.UTF_8));
             }
