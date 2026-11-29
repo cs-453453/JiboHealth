@@ -10,6 +10,7 @@ FILES = (
     'manifest.json', 'icon.png', 'banner.png', 'README.md',
     'package.json', 'health-overview/index.html',
     'health-overview/index.js', 'health-overview/overview.js',
+    'health-overview/blood-pressure.js', 'health-overview/read-cuff.py',
     'health-overview/receiver.js', 'health-overview/ui.js',
     'health-overview/touch-lifecycle.js', 'health-overview/vendor/qrcode.js',
     'health-overview/vendor/LICENSE-qrcode.txt',

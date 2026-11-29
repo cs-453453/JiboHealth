@@ -32,3 +32,13 @@ The **Sign Android release builds** workflow runs when a GitHub release is publi
 Keep the same Android keystore for updates.
 
 The workflow verifies the APK signature and attaches `JiboHealth-jrg.apk` to the published release. Manual runs can retain the APK as a workflow artifact for seven days if the GitHub Actions variable `RETAIN_MOBILE_ARTIFACTS` is set to `true`.
+
+## Direct Bluetooth blood pressure
+
+The skill uses BEnch’s bundled `/usr/local/BluetopiaPM/bin/LinuxGATM_CLT` with Jibo’s built-in radio. Bluetopia Platform Manager must be running, and the skill user must be able to connect to it.
+
+1. Put your Omron monitor in Bluetooth pairing mode and tap **Bluetooth cuff** in Health Overview.
+2. Use **Next** if there are multiple matches. Choose the monitor and tap **Pair cuff**. Jibo checks for the standard Blood Pressure service and resolves its indication handle.
+3. Wake the cuff and tap **Read cuff**. Jibo displays the received systolic and diastolic values and can read them aloud.
+
+Jibo keeps the displayed reading only while the skill is open. The cuff must advertise a recognizable name and support the standard `1810` / `2A35` service and characteristic. Model-specific pairing prompts and proprietary measurement formats are outside this preview.
