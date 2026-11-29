@@ -26,6 +26,10 @@ class HealthOverview extends BeSkill {
         this.closing = null;
         this.leaving = false;
         if (!this.receiver) this.receiver = new Receiver((message, linked) => {
+            if (linked && this.appleSync) {
+                this.appleSync = false;
+                this.setup = null;
+            }
             if (linked) {
                 this.pairingView = false;
                 this.pairing = null;
@@ -38,6 +42,7 @@ class HealthOverview extends BeSkill {
         this.profileIndex = 0;
         this.profileStatus = 'Loading BEam People…';
         this.setup = null;
+        this.appleSync = false;
         this.appleCode = null;
         this.pressures = this.pressures || new Map();
         try { this.receiver.start(); }
@@ -60,6 +65,7 @@ class HealthOverview extends BeSkill {
             androidSetup: () => this.showSetup('android'),
             appleSetup: () => this.showSetup('apple'),
             appleEntry: () => this.openAppleEntry(),
+            appleSync: () => this.beginAppleSync(),
             appleDigit: digit => this.addAppleDigit(digit),
             appleErase: () => { this.appleCode = this.appleCode.slice(0, -1); this.render(); },
             appleSave: () => this.saveAppleCode(),
@@ -134,6 +140,11 @@ class HealthOverview extends BeSkill {
             return;
         }
         const { phone, snapshot } = this.receiver;
+        if (this.appleSync) {
+            this.ui.showPairing(this.pairing && this.pairing.matrix,
+                message || 'Scan to send Apple Health steps.', false, true);
+            return;
+        }
         if (this.pairingView) {
             this.ui.showPairing(this.pairing && this.pairing.matrix,
                 message || 'Scan this code with your phone.', !!phone);
@@ -163,6 +174,14 @@ class HealthOverview extends BeSkill {
     showSetup(platform) {
         this.setup = platform || 'choose';
         this.render();
+    }
+
+    beginAppleSync() {
+        if (!this.profile || this.leaving) return;
+        this.appleSync = true;
+        this.setup = null;
+        this.pairing = this.receiver.beginAppleSync();
+        this.render(this.pairing ? '' : 'Could not start Apple sync. Check Wi-Fi and retry.');
     }
 
     openAppleEntry() {
@@ -269,6 +288,14 @@ class HealthOverview extends BeSkill {
     }
 
     back() {
+        if (this.appleSync) {
+            this.receiver.cancel();
+            this.appleSync = false;
+            this.pairing = null;
+            this.setup = 'apple';
+            this.render();
+            return;
+        }
         if (this.appleCode !== null) {
             this.appleCode = null;
             this.render();

@@ -1,6 +1,7 @@
 'use strict';
 
 const crypto = require('crypto');
+const AppleTransfer = require('./apple-transfer');
 const https = require('https');
 const os = require('os');
 const forge = require('./vendor/forge.min.js');
@@ -85,6 +86,7 @@ class Receiver {
     constructor(onChange) {
         this.onChange = onChange;
         this.profiles = new Map();
+        this.apple = new AppleTransfer();
         this.profile = null;
     }
 
@@ -118,6 +120,7 @@ class Receiver {
         const der = Buffer.from(cert.replace(/-----[^-]+-----|\s/g, ''), 'base64');
         this.pin = hash(der).toString('hex');
         this.origin = 'https://' + host + ':' + PORT;
+        this.apple.start(host);
         const server = this.server = https.createServer({ cert, key, secureProtocol: 'TLSv1_2_method' },
             (req, res) => this.request(req, res));
         this.sockets = new Set();
@@ -141,6 +144,7 @@ class Receiver {
 
     stop() {
         this.select(null);
+        this.apple.stop();
         if (!this.server) return;
         const server = this.server;
         this.server = null;
@@ -149,6 +153,7 @@ class Receiver {
     }
 
     beginPairing() {
+        this.cancel();
         if (!this.profile || !this.server || !this.server.listening) return null;
         const code = crypto.randomBytes(16).toString('hex');
         const expiresAt = Date.now() + TTL;
@@ -159,7 +164,22 @@ class Receiver {
         return { matrix, expiresAt };
     }
 
-    cancel() { this.pending = null; }
+    beginAppleSync() {
+        this.cancel();
+        const profile = this.profile;
+        if (!profile) return null;
+        const transfer = this.apple.begin(steps => {
+            if (this.profile !== profile || !this.importSteps(steps)) return false;
+            this.onChange('Apple Health steps received.', true);
+            return true;
+        });
+        return transfer && { matrix: matrixFor(transfer.url), expiresAt: transfer.expiresAt };
+    }
+
+    cancel() {
+        this.pending = null;
+        this.apple.cancel();
+    }
 
     disconnect() {
         this.cancel();

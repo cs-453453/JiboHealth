@@ -30,26 +30,43 @@ ol { padding-inline-start: 1.5rem }
 </section>
 <section id="apple">
 <h2>iPhone · Apple Health</h2>
-<p>Build this shortcut once on your iPhone. It reads today's step samples and displays the total. Enter that number on Jibo under your own profile. Your steps stay on your devices.</p>
-<h3>Build the shortcut</h3>
+<p>Build this shortcut once. After that, scanning Jibo’s sync QR code opens the shortcut and sends today’s step total over your local Wi-Fi.</p>
+<h3>Read today’s steps</h3>
 <ol>
-<li>Open <strong>Shortcuts</strong> on your iPhone. Tap <strong>+</strong> to create a shortcut. Tap the name at the top, choose <strong>Rename</strong>, and name it <strong>JiboHealth Apple Health</strong>.</li>
-<li>Tap <strong>Add Action</strong>. Search for <strong>Find Health Samples</strong> and add it. Tap the sample type and choose <strong>Steps</strong>. Add a <strong>Start Date</strong> filter and set it to <strong>is today</strong>. If the action offers a match setting, choose <strong>All</strong> so both filters apply. Leave <strong>Limit</strong> off so the shortcut includes all matching samples.</li>
-<li>Use the action search at the bottom to add <strong>Get Details of Health Sample</strong>. Choose <strong>Value</strong> as the detail. Its input should be the <strong>Health Samples</strong> output from the first action. If another input appears, tap it, choose <strong>Select Variable</strong>, and tap the output of <strong>Find Health Samples</strong>.</li>
-<li>Add <strong>Calculate Statistics</strong> and choose <strong>Sum</strong>. Set its input to the <strong>Value</strong> output of <strong>Get Details of Health Sample</strong>.</li>
-<li>Add <strong>Show Result</strong>. Set the result to the <strong>Sum</strong> output of <strong>Calculate Statistics</strong>. Tap <strong>Done</strong> to save.</li>
+<li>In <strong>Shortcuts</strong>, tap <strong>+</strong> and rename the new shortcut to exactly <strong>JiboHealth Apple Health</strong>. Keep the spaces and capitalization because the QR opens it by name.</li>
+<li>Add <strong>Find Health Samples</strong>. Set the type to <strong>Steps</strong> and add the filter <strong>Start Date is today</strong>. If there is a match setting, select <strong>All</strong>. Leave <strong>Limit</strong> off.</li>
+<li>Add <strong>Get Details of Health Sample</strong>. Select <strong>Value</strong> and use <strong>Health Samples</strong> from the first action as input.</li>
+<li>Add <strong>Calculate Statistics</strong>. Choose <strong>Sum</strong> and select the <strong>Value</strong> output as input. In the following steps, select outputs as magic variables. Tap an input field, choose <strong>Select Variable</strong>, then tap the correct earlier action’s output.</li>
 </ol>
-<p><a href="https://support.apple.com/guide/shortcuts/create-a-custom-shortcut-apd84c576f8c/ios">Apple's guide to creating a shortcut</a></p>
-<h3>Run it and enter the result on Jibo</h3>
+<h3>Read the QR input</h3>
+<p>The QR supplies text in the form <code>URL|MASK:KEY</code>. Insert <strong>Shortcut Input</strong> as a variable in the next action. Jibo generates a fresh mask and key for each sync.</p>
 <ol>
-<li>Tap <strong>JiboHealth Apple Health</strong> in Shortcuts. The first time, allow Shortcuts to read <strong>Steps</strong> when asked.</li>
-<li>On Jibo, open <strong>Health Overview</strong> and select your BEam profile. Choose <strong>Phone setup</strong>, then <strong>iPhone</strong> and <strong>Enter steps</strong>. If this is your first time, you may see the <strong>iPhone</strong> choice immediately after selecting your profile.</li>
-<li>Type the digits shown by the shortcut, omitting any commas or spaces, then tap <strong>Save steps</strong>. Run the shortcut again when you want a fresh count.</li>
+<li>Add <strong>Split Text</strong>. Use <strong>Shortcut Input</strong> as the text, choose <strong>Custom</strong>, and enter a single vertical bar <code>|</code> as the separator.</li>
+<li>Add <strong>Get Item from List</strong>. Use the first <strong>Split Text</strong> output and choose <strong>First Item</strong>. This output is the endpoint.</li>
+<li>Add a second <strong>Get Item from List</strong>. Use the same first <strong>Split Text</strong> output and choose <strong>Last Item</strong>.</li>
+<li>Add another <strong>Split Text</strong>, using that last item as input. Choose <strong>Custom</strong> and enter a single colon <code>:</code>. Add two <strong>Get Item from List</strong> actions using this second split. Choose <strong>First Item</strong> for the mask and <strong>Last Item</strong> for the key.</li>
 </ol>
-<h3>If the result looks wrong</h3>
+<h3>Send the masked total</h3>
+<p>Bracketed labels below mean insert a magic variable chip. Type only the punctuation that appears between the chips.</p>
+<ol>
+<li>Add <strong>Calculate Expression</strong>. Build <code>[Sum]+[Mask]</code> with the Sum and mask outputs. Add <strong>Format Number</strong> with the calculation as input and set decimal places to <strong>0</strong>. Call this output the masked total.</li>
+<li>Add <strong>Text</strong> containing exactly <code>[Masked total]:[Key]</code> on one line, without spaces. Add <strong>Generate Hash</strong>, choose <strong>SHA-256</strong>, and use that Text output as input.</li>
+<li>Add <strong>URL Encode</strong>, choose <strong>Encode</strong>, and use the same <strong>Format Number</strong> output as input. This handles separators that number formatting may add.</li>
+<li>Add another <strong>Text</strong> action. Build <code>[Endpoint]?value=[URL Encode output]&amp;tag=[Hash]</code> on one line. Use the endpoint from the first list and the hash from <strong>Generate Hash</strong>.</li>
+<li>Add <strong>Get Contents of URL</strong> and use that last Text output as the URL. Expand the action, set the method to <strong>POST</strong>, select a <strong>JSON</strong> request body and leave its fields empty. Add <strong>Show Result</strong> using <strong>Contents of URL</strong>. Tap <strong>Done</strong>.</li>
+</ol>
+<p><a href="https://support.apple.com/guide/shortcuts/create-a-custom-shortcut-apd84c576f8c/ios">Apple’s guide to creating shortcuts</a></p>
+<h3>Scan to sync</h3>
+<ol>
+<li>Connect the iPhone and Jibo to the same Wi-Fi. Open <strong>Health Overview</strong> on Jibo and select your BEam profile.</li>
+<li>Choose <strong>Phone setup</strong>, then <strong>iPhone</strong> and <strong>Sync iPhone</strong>. The first iPhone QR opens this guide. <strong>Sync iPhone</strong> shows the separate one-time transfer QR.</li>
+<li>Scan the transfer QR with the iPhone camera and tap the banner to open Shortcuts. On the first run, allow access to <strong>Steps</strong> and approve the connection to Jibo’s local address if prompted. The shortcut should show <strong>Steps sent to Jibo.</strong></li>
+</ol>
+<h3>Troubleshoot</h3>
 <ul>
-<li>For a blank result, check that Apple Health shows step samples for today and that Shortcuts has permission to read them. In Health, tap your profile picture, go to <strong>Apps</strong> under <strong>Privacy</strong>, and check access for Shortcuts.</li>
-<li>For an unexpected total, reopen the shortcut and confirm that the first action filters for both <strong>Steps</strong> and <strong>Today</strong>. The shortcut sums raw samples. Apple Health prioritizes data sources, so overlapping iPhone and Apple Watch samples can produce a different total. <a href="https://support.apple.com/en-us/108779">How Apple Health handles data sources</a></li>
+<li>If Shortcuts asks for input, start from Jibo’s <strong>Sync iPhone</strong> QR and check that the first Split Text uses the <strong>Shortcut Input</strong> variable. Tap <strong>New code</strong> if the QR expired or was already used.</li>
+<li>If the transfer fails, compare the Text actions with the examples above. The masked total fed to <strong>URL Encode</strong> must come from the same Format Number action used in the hash.</li>
+<li>If the total looks wrong, check both Health filters and Steps access. The shortcut sums raw samples, so overlapping iPhone and Apple Watch records can differ from the total in Health. <a href="https://support.apple.com/en-us/108779">How Apple Health handles data sources</a></li>
 </ul>
 </section>
 <p><a href="https://github.com/cs-453453/JiboHealth">JiboHealth on GitHub</a></p>
