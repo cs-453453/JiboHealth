@@ -20,3 +20,20 @@ Jibo listens on its private IPv4 Wi-Fi address on TCP port 17443 while the skill
 
 The earlier Google Health web sign-in and bridge are available in the [previous revision](https://github.com/cs-453453/JiboHealth/tree/145643077e9b223d2588510f13b99508f5362d77). The Android app uses the data Google Health shares into Health Connect.
 This was made by Codex by OpenAI, and tested by the repo owner.
+
+## Signed mobile release builds
+
+The **Sign mobile release builds** workflow runs when a GitHub release is published. It can also run manually from Actions. Create a GitHub Actions environment named `release-signing` and add these secrets. Restrict the environment to trusted release tags or branches before adding signing credentials.
+
+| Secret | Value |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | Base64 of the release keystore containing the key alias `jrg` |
+| `ANDROID_KEYSTORE_PASSWORD` | Keystore password |
+| `ANDROID_KEY_PASSWORD` | Password for the `jrg` key |
+| `IOS_CERTIFICATE_BASE64` | Base64 of the Apple signing certificate and private key exported as a PKCS#12 file |
+| `IOS_CERTIFICATE_PASSWORD` | Password for that PKCS#12 file |
+| `IOS_PROVISIONING_PROFILE_BASE64` | Base64 of the matching iOS provisioning profile with HealthKit enabled |
+
+Set the environment variable `IOS_BUNDLE_ID` in GitHub’s **Variables** section to the exact bundle identifier in the Apple profile. Use a development or ad hoc profile that includes the intended iPhones for direct installation. The IPA uses the Apple-issued signing identity, and `jrg` is its filename label. Keep the same Android keystore for updates.
+
+The workflow verifies both signatures and checks the iOS HealthKit entitlement. Builds are discarded after verification by default. Set the GitHub Actions variable `RETAIN_MOBILE_ARTIFACTS` to `true` only if it is acceptable for people with repository read access to download the signed builds for seven days. The workflow leaves GitHub Release assets untouched.
