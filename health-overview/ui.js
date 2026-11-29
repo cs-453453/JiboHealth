@@ -47,6 +47,7 @@ class HealthView {
 
         label(this.setup, 'pairStatus', '', 640, 471, 30, '#D5DFDE');
         button(this.setup, 'newCode', 'restart', 345, 'New code', actions.pair);
+        button(this.setup, 'newAppleCode', 'restart', 345, 'New code', actions.appleSync);
         button(this.setup, 'back', 'stop', 640, 'Back', actions.back);
         button(this.setup, 'disconnect', 'stop', 935, 'Disconnect', actions.disconnect);
 
@@ -68,6 +69,7 @@ class HealthView {
         button(this.firstRun, 'setupApple', 'play', 640, 'iPhone', actions.appleSetup);
         button(this.firstRun, 'setupBack', 'stop', 935, 'Back', actions.back);
         button(this.firstRun, 'setupPair', 'play', 345, 'Pair Android', actions.pair);
+        button(this.firstRun, 'setupAppleSync', 'play', 345, 'Sync iPhone', actions.appleSync);
         button(this.firstRun, 'setupAppleEntry', 'play', 640, 'Enter steps', actions.appleEntry);
 
         label(this.appleEntry, 'appleValue', '', 640, 190, 50, '#82E7BF');
@@ -130,7 +132,7 @@ class HealthView {
         const choose = platform === 'choose';
         this.visible(['setupAndroid', 'setupAndroidCaption', 'setupApple', 'setupAppleCaption'], choose);
         this.visible(['setupPair', 'setupPairCaption'], platform === 'android');
-        this.visible(['setupAppleEntry', 'setupAppleEntryCaption'], platform === 'apple');
+        this.visible(['setupAppleEntry', 'setupAppleEntryCaption', 'setupAppleSync', 'setupAppleSyncCaption'], platform === 'apple');
         this.text('setupStatus', choose ? 'Choose your phone, or go back to use the cuff.' :
             'Scan for the download and setup instructions.');
         this.drawQR(matrix);
@@ -165,8 +167,10 @@ class HealthView {
         this.text('cuffUseCaption', paired ? 'Read cuff' : 'Pair cuff');
     }
 
-    showPairing(matrix, message, connected) {
-        this.showMode(this.setup, 'Pair a phone');
+    showPairing(matrix, message, connected, apple) {
+        this.showMode(this.setup, apple ? 'Sync Apple Health' : 'Pair a phone');
+        this.visible(['newCode', 'newCodeCaption'], !apple);
+        this.visible(['newAppleCode', 'newAppleCodeCaption'], !!apple);
         this.visible(['disconnect', 'disconnectCaption'], connected);
         this.text('pairStatus', message);
         this.drawQR(matrix);
