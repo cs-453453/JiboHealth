@@ -14,10 +14,6 @@ Choose **Android** or **iPhone** to show the download and instructions QR code. 
 
 For iPhone, use Apple Shortcuts to read today’s step samples, then enter the result on Jibo. Overlapping Apple Health samples may yield a different total from the Health app. The transfer stays offline.
 
-### Signing the Apple Health shortcut
-
-Apple requires an iCloud session to sign a shortcut, so GitHub-hosted runners cannot sign it. To enable automatic signing, register a dedicated repository runner on a Mac with the label `jibohealth-shortcuts`. Start the runner in the signed-in macOS user's session, with that user signed into iCloud. Set the repository Actions variable `APPLE_SHORTCUT_SIGNING_RUNNER` to `self-hosted`, then run **Publish setup pages** from `master`. The workflow signs for **Anyone**, which allows public import without including the signer's contact information. It deploys the manual instructions and Android download if signing fails.
-
 ## Pair and sync Android
 
 1. Connect both devices to the same Wi-Fi network. Open **Health Overview** on Jibo and choose **Phone setup**, **Android**, then **Pair Android**.
