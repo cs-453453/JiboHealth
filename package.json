@@ -1,6 +1,6 @@
 {
   "name": "@be/health-overview",
-  "version": "1.2.0",
+  "version": "1.2.3",
   "description": "Apple Health, Health Connect, and Google Health overview for Jibo",
   "main": "health-overview/index.js",
   "config": { "standalone": true },

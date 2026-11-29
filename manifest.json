@@ -1,6 +1,6 @@
 {
     "name": "Health Overview",
-    "version": "1.2.0",
+    "version": "1.2.3",
     "supported": "3.2.0",
     "type": "skill",
     "permissions": ["local-network"],

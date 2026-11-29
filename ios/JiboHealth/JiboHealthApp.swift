@@ -1,3 +1,5 @@
+import HealthKit
+import Network
 import SwiftUI
 import VisionKit
 
@@ -134,14 +136,18 @@ struct OverviewView: View {
         guard !busy else { return }
         busy = true
         defer { busy = false }
+        var step = "claim"
         do {
             if candidate == nil, let pending {
                 let claimed = try await Bridge.claim(pending)
+                step = "save temporary link"
                 try ConnectionStore.save(claimed, candidate: true)
                 candidate = claimed
             }
             guard let candidate else { return }
+            step = "confirm"
             try await Bridge.confirm(candidate)
+            step = "save link"
             try ConnectionStore.save(candidate)
             connection = candidate
             pending = nil
@@ -152,7 +158,38 @@ struct OverviewView: View {
             clearCandidate()
             status = "Pairing code expired. Scan a new code on Jibo."
         } catch {
-            status = "Couldn’t link your phone. Check that Jibo is on the same Wi-Fi with Health Overview open and try again."
+            status = pairingMessage(for: error, step: step)
+        }
+    }
+
+    private func pairingMessage(for error: Error, step: String) -> String {
+        switch error {
+        case BridgeError.storage(let code):
+            return "iOS couldn’t save the link in Keychain (\(code)). Try again while your phone is unlocked."
+        case BridgeError.invalidResponse(let reason):
+            return "Pairing failed at \(step): \(reason)."
+        case BridgeError.rejected(let code):
+            return "Jibo rejected the pairing request (HTTP \(code)). Open Health Overview and scan a new QR code."
+        case NWError.tls(let code):
+            return "iOS couldn’t verify Jibo’s secure connection (\(code)). Scan a new QR code."
+        case NWError.posix(let code):
+            return "The phone couldn’t reach Jibo’s pairing service (\(code.rawValue)). Check Local Network access in Settings and keep Health Overview open."
+        case let failure as URLError:
+            switch failure.code {
+            case .appTransportSecurityRequiresSecureConnection, .secureConnectionFailed,
+                 .serverCertificateUntrusted, .serverCertificateHasUnknownRoot,
+                 .serverCertificateHasBadDate, .serverCertificateNotYetValid,
+                 .userCancelledAuthentication, .cancelled:
+                return "iOS couldn’t verify Jibo’s secure connection (\(failure.errorCode)). Scan a new QR code."
+            case .notConnectedToInternet, .dataNotAllowed:
+                return "iOS couldn’t reach the local network (\(failure.errorCode)). Check Jibo Health’s Local Network permission in Settings."
+            case .cannotConnectToHost, .timedOut, .networkConnectionLost:
+                return "The phone couldn’t reach Jibo’s pairing service (\(failure.errorCode)). Keep Health Overview open and try again."
+            default:
+                return "The pairing request failed (\(failure.errorCode)). Scan a new QR code and try again."
+            }
+        default:
+            return "Pairing failed at \(step) (\((error as NSError).domain) \((error as NSError).code))."
         }
     }
 
@@ -165,7 +202,25 @@ struct OverviewView: View {
             requestedAccess = true
             status = "Ready to sync"
         } catch {
-            status = "Couldn’t request Apple Health access."
+            status = healthAccessMessage(for: error)
+        }
+    }
+
+    private func healthAccessMessage(for error: Error) -> String {
+        guard let error = error as? HKError else {
+            let failure = error as NSError
+            return "Apple Health couldn’t open its permission prompt (\(failure.domain) \(failure.code))."
+        }
+
+        switch error.code {
+        case .errorHealthDataUnavailable:
+            return "Apple Health is unavailable on this device (\(error.code.rawValue))."
+        case .errorHealthDataRestricted:
+            return "This iPhone restricts access to Apple Health (\(error.code.rawValue))."
+        case .errorAuthorizationDenied:
+            return "Apple Health access was denied (\(error.code.rawValue)). Check Jibo Health in the Health app’s Apps and Services list."
+        default:
+            return "Apple Health couldn’t open its permission prompt (HealthKit \(error.code.rawValue)). Check that this build was signed with a HealthKit-enabled profile."
         }
     }
 
@@ -187,6 +242,8 @@ struct OverviewView: View {
             }
             try await Bridge.sync(overview, using: connection)
             status = "Overview sent. Jibo can now show or speak your overview."
+        } catch let error as HKError {
+            status = healthAccessMessage(for: error)
         } catch BridgeError.rejected(401) {
             try? ConnectionStore.clear()
             self.connection = nil
