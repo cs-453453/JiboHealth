@@ -6,16 +6,24 @@ Jibo displays today’s steps and latest resting heart rate and can read the ava
 1. Install the GitHub repository through BEacon and open **Health Overview** on Jibo. For an offline installation, run `python3 tools/package-health-skill.py /path/to/JiboHealth.zip` and upload the ZIP through BEacon.
 2. On Android 14 or later, open `android` in Android Studio and build `app`. With Gradle 9.4.1 installed, you can also run `gradle -p android :app:assembleDebug`. Install the APK on your phone.
 
-## Pair and sync
+## Set up a profile
 
-1. Connect both devices to the same Wi-Fi network. Open **Health Overview** on Jibo and tap **Pair phone**.
+Open Health Overview and choose your name from BEam People. Each profile has its own phone pairing, latest overview, and cuff reading for the life of the skill process. The selector identifies which profile to use on this shared screen. It does not verify the identity of the person using it.
+
+Choose **Android** or **iPhone** to show the download and instructions QR code. These links are also available on the [JiboHealth setup site](https://cs-453453.github.io/JiboHealth/).
+
+For iPhone, use Apple Shortcuts to read today’s step samples, then enter the result on Jibo. Overlapping Apple Health samples may yield a different total from the Health app. The transfer stays offline.
+
+## Pair and sync Android
+
+1. Connect both devices to the same Wi-Fi network. Open **Health Overview** on Jibo and choose **Phone setup**, **Android**, then **Pair Android**.
 2. Open **Jibo Health** on your phone and tap **Scan Jibo QR code**. Confirm the connection.
 3. Grant the app read access to steps, resting heart rate, or both. On Android, open Google Health’s Health Connect settings and allow Google Health to write the measurements you want to share. [Google Health and Health Connect](https://support.google.com/googlehealth/answer/14506680)
 4. With Health Overview open on Jibo, tap **Sync now** on your phone. Jibo updates the display when the sync arrives. Tap **Read aloud** to hear it.
 
-The code expires after three minutes and can be used once. **New code** invalidates the old one. To remove the connection, tap **Pair phone**, then tap **Disconnect** twice. Pair again if Jibo restarts the skill process or changes its Wi-Fi address. Use the same time zone on both devices so Jibo can recognize today’s measurements.
+The code expires after three minutes and can be used once. **New code** invalidates the old one. To remove the connection, choose **Phone setup**, **Android**, then **Pair Android**, then tap **Disconnect** twice. Pair again if Jibo restarts the skill process or changes its Wi-Fi address. Use the same time zone on both devices so Jibo can recognize today’s measurements.
 
-Jibo listens on its private IPv4 Wi-Fi address on TCP port 17443 while the skill is open. Jibo generates its TLS certificate and key in memory when the skill first opens. The QR contains the fingerprint the phone uses to authenticate Jibo’s TLS certificate. Pairing grants one phone permission to send overviews. Jibo clears the measurements when the skill closes, the phone disconnects, or the readings expire. Only the metrics shown on the overview are sent.
+Jibo listens on its private IPv4 Wi-Fi address on TCP port 17443 while the skill is open. Jibo generates its TLS certificate and key in memory when the skill first opens. The QR contains the fingerprint the phone uses to authenticate Jibo’s TLS certificate. Pairing grants one phone permission to send overviews. Jibo keeps the overview in memory for the selected BEam profile. It hides expired readings and clears a profile’s phone overview on disconnect. Only the selected profile’s phone can sync while the skill is open. Only the metrics shown on the overview are sent.
 
 This was made by Codex by OpenAI, and tested by the repo owner.
 

@@ -1,6 +1,6 @@
 'use strict';
 
-const SOURCES = { 'health-connect': 'Health Connect' };
+const SOURCES = { 'health-connect': 'Health Connect', 'apple-health': 'Apple Health' };
 const MAX_AGE = 12 * 60 * 60 * 1000;
 const METRICS = [
     { key: 'steps', title: 'Steps today', unit: 'steps', min: 0, max: 200000 },
@@ -37,7 +37,9 @@ function present(snapshot, now) {
             title: metric.title,
             display: value.toLocaleString('en-US'),
             spoken: metric.key === 'steps'
-                ? 'You have taken ' + value + (value === 1 ? ' step today.' : ' steps today.')
+                ? (snapshot.provider === 'apple-health' ? 'Apple Health samples show ' + value +
+                    (value === 1 ? ' step today.' : ' steps today.') :
+                    'You have taken ' + value + (value === 1 ? ' step today.' : ' steps today.'))
                 : 'Your latest resting heart rate today was ' + value + ' beats per minute.'
         };
     });

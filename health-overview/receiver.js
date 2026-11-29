@@ -5,7 +5,7 @@ const https = require('https');
 const os = require('os');
 const forge = require('./vendor/forge.min.js');
 const qr = require('./vendor/qrcode');
-const { normalize } = require('./overview');
+const { localDay, normalize } = require('./overview');
 const { version } = require('../package.json');
 
 const PORT = 17443;
@@ -84,6 +84,30 @@ function matrixFor(url) {
 class Receiver {
     constructor(onChange) {
         this.onChange = onChange;
+        this.profiles = new Map();
+        this.profile = null;
+    }
+
+    select(id) {
+        this.cancel();
+        this.profile = null;
+        if (!id) return;
+        if (!this.profiles.has(id)) this.profiles.set(id, {});
+        this.profile = this.profiles.get(id);
+    }
+
+    get phone() { return this.profile && this.profile.phone; }
+    get snapshot() { return this.profile && this.profile.snapshot; }
+    set snapshot(value) { if (this.profile) this.profile.snapshot = value; }
+
+    importSteps(steps) {
+        const metrics = normalize({ steps });
+        if (!this.profile || !metrics) return false;
+        const syncedAt = Date.now();
+        this.snapshot = Object.assign(metrics, {
+            provider: 'apple-health', day: localDay(new Date(syncedAt)), syncedAt
+        });
+        return true;
     }
 
     start() {
@@ -116,8 +140,7 @@ class Receiver {
     }
 
     stop() {
-        this.pending = null;
-        this.snapshot = null;
+        this.select(null);
         if (!this.server) return;
         const server = this.server;
         this.server = null;
@@ -126,7 +149,7 @@ class Receiver {
     }
 
     beginPairing() {
-        if (!this.server || !this.server.listening) return null;
+        if (!this.profile || !this.server || !this.server.listening) return null;
         const code = crypto.randomBytes(16).toString('hex');
         const expiresAt = Date.now() + TTL;
         const url = 'jibohealth://pair?origin=' + encodeURIComponent(this.origin) +
@@ -140,7 +163,7 @@ class Receiver {
 
     disconnect() {
         this.cancel();
-        this.phone = null;
+        if (this.profile) this.profile.phone = null;
         this.snapshot = null;
     }
 
@@ -157,14 +180,16 @@ class Receiver {
             res.end(payload);
         };
         const reject = status => send(status, { error: status });
+        const profile = this.profile;
+        if (!profile) return reject(401);
         if (req.method !== 'POST') return reject(405);
         const token = (req.headers.authorization || '').match(/^Bearer ([0-9a-f]{64})$/);
         const credential = token && token[1];
         if (req.url === '/v1/confirm') {
             if (this.phone && matches(this.phone.tokenHash, credential)) return send(200, { linked: true });
             const pending = this.pending;
-            if (!pending || pending.expiresAt <= Date.now() || !matches(pending.tokenHash, credential)) return reject(410);
-            this.phone = { tokenHash: pending.tokenHash, provider: pending.provider };
+            if (this.profile !== profile || !pending || pending.expiresAt <= Date.now() || !matches(pending.tokenHash, credential)) return reject(410);
+            profile.phone = { tokenHash: pending.tokenHash, provider: pending.provider };
             this.pending = null;
             this.snapshot = null;
             send(200, { linked: true });
@@ -175,7 +200,7 @@ class Receiver {
         if (!claim && req.url !== '/v1/overview') return reject(404);
         const handleClaim = (code, provider) => {
             const pending = this.pending;
-            if (!pending || pending.expiresAt <= Date.now() || !matches(pending.codeHash, code) ||
+            if (this.profile !== profile || !pending || pending.expiresAt <= Date.now() || !matches(pending.codeHash, code) ||
                 provider !== 'health-connect') return reject(410);
             const next = crypto.randomBytes(32).toString('hex');
             this.pending = { tokenHash: hash(next), provider, expiresAt: pending.expiresAt };
@@ -183,7 +208,7 @@ class Receiver {
             this.onChange('Code accepted. Waiting for the phone to confirm…');
         };
         const handleOverview = body => {
-            if (!(this.phone && matches(this.phone.tokenHash, credential))) return reject(401);
+            if (this.profile !== profile || !(profile.phone && matches(profile.phone.tokenHash, credential))) return reject(401);
             const metrics = normalize(body);
             if (!metrics || typeof body.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(body.day)) return reject(400);
             const syncedAt = Date.now();
@@ -233,3 +258,4 @@ class Receiver {
 }
 
 module.exports = Receiver;
+module.exports.matrixFor = matrixFor;

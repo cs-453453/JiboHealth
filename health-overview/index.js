@@ -6,9 +6,12 @@ const path = require('path');
 const parseMeasurement = require('./blood-pressure');
 const BeSkill = require('@be/be-framework').BeSkill;
 const lifecycle = require('./touch-lifecycle');
+const loadProfiles = require('./profiles');
 const Receiver = require('./receiver');
 const HealthView = require('./ui');
 const { present } = require('./overview');
+
+const SETUP_URL = 'https://cs-453453.github.io/JiboHealth/';
 
 class HealthOverview extends BeSkill {
     open() {
@@ -30,6 +33,13 @@ class HealthOverview extends BeSkill {
             this.render(message);
         });
         this.message = '';
+        this.profile = null;
+        this.profiles = [];
+        this.profileIndex = 0;
+        this.profileStatus = 'Loading BEam People…';
+        this.setup = null;
+        this.appleCode = null;
+        this.pressures = this.pressures || new Map();
         try { this.receiver.start(); }
         catch (_) { this.message = 'Direct sync unavailable. Check Wi-Fi and the skill package.'; }
         this.pressure = null;
@@ -45,15 +55,34 @@ class HealthOverview extends BeSkill {
         const views = jibo.face.views;
         const view = this.view = lifecycle.prepareView(views.createView('View', this.ui.config(views, {
             speak: () => this.speak(),
+            profileNext: () => this.nextProfile(),
+            profileUse: () => this.selectProfile(),
+            androidSetup: () => this.showSetup('android'),
+            appleSetup: () => this.showSetup('apple'),
+            appleEntry: () => this.openAppleEntry(),
+            appleDigit: digit => this.addAppleDigit(digit),
+            appleErase: () => { this.appleCode = this.appleCode.slice(0, -1); this.render(); },
+            appleSave: () => this.saveAppleCode(),
             cuff: () => this.openCuff(),
             cuffScan: () => this.scanCuffs(),
             cuffNext: () => this.nextCuff(),
             cuffUse: () => this.useCuff(),
             pair: () => this.beginPairing(),
+            setup: () => this.showSetup(),
             back: () => this.back(),
             disconnect: () => this.disconnect(),
             done: () => this.leave()
         })));
+        loadProfiles(jibo).then(profiles => {
+            if (this.view !== view || this.leaving) return;
+            this.profiles = profiles;
+            this.profileStatus = profiles.length ? 'Choose your BEam profile.' : 'Add a person in BEam People, then reopen.';
+            this.render();
+        }, () => {
+            if (this.view !== view || this.leaving) return;
+            this.profileStatus = 'Could not load BEam People. Reopen to retry.';
+            this.render();
+        });
         view.addAction(views.ActionData.CALLBACK, { callback: () => this.leave() }, true, false, views.GESTURE.SWIPE_DOWN);
         const current = () => this.view === view && !this.leaving;
         views.changeView({
@@ -84,6 +113,20 @@ class HealthOverview extends BeSkill {
 
     render(message) {
         if (!this.ui || !this.ui.view || this.leaving) return;
+        if (!this.profile) {
+            this.ui.showProfiles(this.profiles[this.profileIndex], this.profiles.length,
+                this.profileIndex, this.profileStatus);
+            return;
+        }
+        if (this.appleCode !== null) {
+            this.ui.showAppleEntry(this.appleCode, message);
+            return;
+        }
+        if (this.setup) {
+            const matrix = this.setup === 'choose' ? null : Receiver.matrixFor(SETUP_URL + '#' + this.setup);
+            this.ui.showSetup(this.setup, matrix);
+            return;
+        }
         if (this.cuffView) {
             const device = this.cuffDevices[this.cuffIndex];
             this.ui.showCuff(device, this.cuffStatus, this.cuffDevices.length, this.cuffIndex,
@@ -97,9 +140,48 @@ class HealthOverview extends BeSkill {
             return;
         }
         const data = present(snapshot, Date.now());
-        this.ui.showOverview(data, phone && phone.provider,
+        this.ui.showOverview(data, (snapshot && snapshot.provider) || (phone && phone.provider),
             message || this.message || (!data && phone ? 'Open Jibo Health on your phone and tap Sync now.' : ''),
-            this.pressure);
+            this.pressure, this.profile.name);
+    }
+
+    nextProfile() {
+        if (this.profiles.length) this.profileIndex = (this.profileIndex + 1) % this.profiles.length;
+        this.render();
+    }
+
+    selectProfile() {
+        const profile = this.profiles[this.profileIndex];
+        if (!profile || this.leaving) return;
+        this.profile = profile;
+        this.receiver.select(profile.id);
+        this.pressure = this.pressures.get(profile.id) || null;
+        this.setup = this.receiver.phone || this.receiver.snapshot ? null : 'choose';
+        this.render();
+    }
+
+    showSetup(platform) {
+        this.setup = platform || 'choose';
+        this.render();
+    }
+
+    openAppleEntry() {
+        this.appleCode = '';
+        this.render();
+    }
+
+    addAppleDigit(digit) {
+        if (this.appleCode !== null && this.appleCode.length < 6) this.appleCode += digit;
+        this.render();
+    }
+
+    saveAppleCode() {
+        if (!this.appleCode || !this.receiver.importSteps(Number(this.appleCode))) {
+            return this.render('Enter a step count from 0 to 200,000.');
+        }
+        this.appleCode = null;
+        this.setup = null;
+        this.render('Apple Health steps added.');
     }
 
     openCuff() {
@@ -165,6 +247,7 @@ class HealthOverview extends BeSkill {
                 const reading = parseMeasurement(output);
                 if (reading) {
                     this.pressure = reading;
+                    this.pressures.set(this.profile.id, reading);
                     this.cuffStatus = 'Wake the cuff and tap Read cuff to read again.';
                     this.cuffView = false;
                     this.render('Blood pressure received.');
@@ -178,6 +261,7 @@ class HealthOverview extends BeSkill {
     beginPairing() {
         if (this.leaving) return;
         this.stopSpeaking();
+        this.setup = null;
         this.pairingView = true;
         this.disconnectArmed = false;
         this.pairing = this.receiver.beginPairing();
@@ -185,6 +269,16 @@ class HealthOverview extends BeSkill {
     }
 
     back() {
+        if (this.appleCode !== null) {
+            this.appleCode = null;
+            this.render();
+            return;
+        }
+        if (this.setup) {
+            this.setup = this.setup === 'choose' ? null : 'choose';
+            this.render();
+            return;
+        }
         if (this.cuffView) {
             if (this.cuffRequest) this.cuffRequest.kill('SIGINT');
             this.cuffRequest = null;
