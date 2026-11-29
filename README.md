@@ -12,7 +12,7 @@ Open Health Overview and choose your name from BEam People. Each profile has its
 
 Choose **Android** or **iPhone** to show the download and instructions QR code. These links are also available on the [JiboHealth setup site](https://cs-453453.github.io/JiboHealth/).
 
-For iPhone, use Apple Shortcuts to read today’s step samples, then enter the result on Jibo. Overlapping Apple Health samples may yield a different total from the Health app. The transfer stays offline.
+For iPhone, build the shortcut using the setup site’s instructions. Select your profile, choose **Phone setup**, **iPhone**, then **Sync iPhone** and scan the one-use code. The shortcut sends today’s step samples directly to Jibo on the same Wi-Fi. The download site receives no measurements. Overlapping samples may yield a different total from the Health app.
 
 ## Pair and sync Android
 

@@ -1,6 +1,6 @@
 {
   "name": "@be/health-overview",
-  "version": "1.4.3",
+  "version": "1.5.0",
   "description": "Android Health Connect overview for Jibo",
   "main": "health-overview/index.js",
   "config": { "standalone": true },
