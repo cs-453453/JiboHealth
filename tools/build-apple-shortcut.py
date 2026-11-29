@@ -40,7 +40,10 @@ actions = [
 ]
 workflow = {
     'WFWorkflowActions': actions,
-    'WFWorkflowClientVersion': '3036.0.4',
+    'WFWorkflowClientVersion': '2700.0.4',
+    'WFWorkflowName': 'JiboHealth Apple Health',
+    'WFWorkflowHasOutputFallback': False,
+    'WFWorkflowOutputContentItemClasses': [],
     'WFWorkflowMinimumClientVersion': 900,
     'WFWorkflowMinimumClientVersionString': '900',
     'WFWorkflowIcon': {'WFWorkflowIconStartColor': 4282601983, 'WFWorkflowIconGlyphNumber': 59477},
@@ -49,4 +52,4 @@ workflow = {
     'WFWorkflowImportQuestions': [],
 }
 with open(sys.argv[1], 'wb') as destination:
-    plistlib.dump(workflow, destination, fmt=plistlib.FMT_BINARY)
+    plistlib.dump(workflow, destination, fmt=plistlib.FMT_XML)
