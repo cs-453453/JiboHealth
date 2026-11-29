@@ -102,8 +102,10 @@ class Receiver {
     get snapshot() { return this.profile && this.profile.snapshot; }
     set snapshot(value) { if (this.profile) this.profile.snapshot = value; }
 
-    importSteps(steps) {
-        const metrics = normalize({ steps });
+    importSteps(steps) { return this.importAppleOverview({ steps }); }
+
+    importAppleOverview(reading) {
+        const metrics = normalize(reading);
         if (!this.profile || !metrics) return false;
         const syncedAt = Date.now();
         this.snapshot = Object.assign(metrics, {
@@ -168,9 +170,9 @@ class Receiver {
         this.cancel();
         const profile = this.profile;
         if (!profile) return null;
-        const transfer = this.apple.begin(steps => {
-            if (this.profile !== profile || !this.importSteps(steps)) return false;
-            this.onChange('Apple Health steps received.', true);
+        const transfer = this.apple.begin(reading => {
+            if (this.profile !== profile || !this.importAppleOverview(reading)) return false;
+            this.onChange('Apple Health overview received.', true);
             return true;
         });
         return transfer && { matrix: matrixFor(transfer.url), expiresAt: transfer.expiresAt };

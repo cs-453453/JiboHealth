@@ -254,7 +254,7 @@ public final class MainActivity extends Activity {
         worker.execute(() -> {
             try {
                 JSONObject data = HealthReader.read(this);
-                if (!data.has("steps") && !data.has("restingHeartRate")) {
+                if (data.length() == 1) {
                     onMain(() -> show("No health data for today", "Check that Health Connect has records from your phone or wearable."));
                     return;
                 }
@@ -290,8 +290,8 @@ public final class MainActivity extends Activity {
             show("Finish linking this phone", "Confirm the link to your Jibo.");
         } else if (!linked()) {
             show("Pair with Jibo", "Open Health Overview on Jibo, tap Pair phone, then scan the code here.");
-        } else if (HealthReader.missing(this).size() == 2) {
-            show("Phone linked", "Allow access to steps or resting heart rate to send an overview.");
+        } else if (HealthReader.missing(this).size() == HealthReader.PERMISSIONS.size()) {
+            show("Phone linked", "Allow at least one Health Connect permission to send an overview.");
         } else {
             show("Phone linked", "Sync when you want Jibo to show today’s overview.");
         }
@@ -318,7 +318,7 @@ public final class MainActivity extends Activity {
             ? "Manage Health Connect access" : "Allow Health Connect access");
         allow.setEnabled(!busy);
         sync.setVisibility(!pairing && linked() ? View.VISIBLE : View.GONE);
-        sync.setEnabled(!busy && missing < 2);
+        sync.setEnabled(!busy && missing < HealthReader.PERMISSIONS.size());
     }
 
     private TextView label(String text, int size, int color) {

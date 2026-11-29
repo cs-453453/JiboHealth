@@ -4,7 +4,13 @@ const SOURCES = { 'health-connect': 'Health Connect', 'apple-health': 'Apple Hea
 const MAX_AGE = 12 * 60 * 60 * 1000;
 const METRICS = [
     { key: 'steps', title: 'Steps today', unit: 'steps', min: 0, max: 200000 },
-    { key: 'restingHeartRate', title: 'Resting heart rate', unit: 'beats per minute', min: 1, max: 300 }
+    { key: 'restingHeartRate', title: 'Resting heart rate', unit: 'beats per minute', min: 1, max: 300 },
+    { key: 'distanceKm', title: 'Distance today', unit: 'kilometers', min: 0, max: 1000, decimals: 2 },
+    { key: 'activeCalories', title: 'Active energy today', unit: 'kilocalories', min: 0, max: 20000 },
+    { key: 'exerciseMinutes', title: 'Exercise today', unit: 'minutes', min: 0, max: 1440 },
+    { key: 'sleepMinutes', title: 'Sleep today', unit: 'minutes', min: 0, max: 1440 },
+    { key: 'waterLiters', title: 'Water logged today', unit: 'liters', min: 0, max: 50, decimals: 2 },
+    { key: 'weightKg', title: 'Weight today', unit: 'kilograms', min: 0.1, max: 1000, decimals: 1 }
 ];
 
 function normalize(value) {
@@ -14,7 +20,8 @@ function normalize(value) {
         const n = value[metric.key];
         if (n === undefined || n === null) continue;
         if (typeof n !== 'number' || !Number.isFinite(n) || n < metric.min || n > metric.max) return null;
-        result[metric.key] = Math.round(n);
+        const scale = Math.pow(10, metric.decimals || 0);
+        result[metric.key] = Math.round(n * scale) / scale;
     }
     return Object.keys(result).length ? result : null;
 }
@@ -31,21 +38,20 @@ function present(snapshot, now) {
     const today = new Date(now);
     if (!data || now - snapshot.syncedAt >= MAX_AGE ||
         (snapshot.day || localDay(synced)) !== localDay(today)) return null;
-    const lines = METRICS.map(metric => {
+    const lines = METRICS.filter(metric => data[metric.key] !== undefined).map(metric => {
         const value = data[metric.key];
-        return value === undefined ? null : {
-            title: metric.title,
-            display: value.toLocaleString('en-US'),
-            spoken: metric.key === 'steps'
-                ? (snapshot.provider === 'apple-health' ? 'Apple Health samples show ' + value +
-                    (value === 1 ? ' step today.' : ' steps today.') :
-                    'You have taken ' + value + (value === 1 ? ' step today.' : ' steps today.'))
-                : 'Your latest resting heart rate today was ' + value + ' beats per minute.'
+        const title = metric.key === 'steps' && snapshot.provider === 'apple-health' ?
+            'Step samples today' : metric.title;
+        return {
+            title,
+            unit: metric.unit,
+            display: value.toLocaleString('en-US', { maximumFractionDigits: metric.decimals || 0 }),
+            spoken: title + ', ' + value + ' ' + metric.unit + '.'
         };
     });
     return {
         lines: lines,
-        speech: lines.filter(Boolean).map(line => line.spoken).join(' '),
+        speech: lines.map(line => line.spoken).join(' '),
         time: synced.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
     };
 }

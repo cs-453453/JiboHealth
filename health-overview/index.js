@@ -43,6 +43,7 @@ class HealthOverview extends BeSkill {
         this.profileStatus = 'Loading BEam People…';
         this.setup = null;
         this.appleSync = false;
+        this.overviewPage = 0;
         this.appleCode = null;
         this.pressures = this.pressures || new Map();
         try { this.receiver.start(); }
@@ -60,6 +61,7 @@ class HealthOverview extends BeSkill {
         const views = jibo.face.views;
         const view = this.view = lifecycle.prepareView(views.createView('View', this.ui.config(views, {
             speak: () => this.speak(),
+            more: () => { this.overviewPage += 1; this.render(); },
             profileNext: () => this.nextProfile(),
             profileUse: () => this.selectProfile(),
             androidSetup: () => this.showSetup('android'),
@@ -142,7 +144,7 @@ class HealthOverview extends BeSkill {
         const { phone, snapshot } = this.receiver;
         if (this.appleSync) {
             this.ui.showPairing(this.pairing && this.pairing.matrix,
-                message || 'Scan to send Apple Health steps.', false, true);
+                message || 'Scan to send your Apple Health overview.', false, true);
             return;
         }
         if (this.pairingView) {
@@ -153,7 +155,7 @@ class HealthOverview extends BeSkill {
         const data = present(snapshot, Date.now());
         this.ui.showOverview(data, (snapshot && snapshot.provider) || (phone && phone.provider),
             message || this.message || (!data && phone ? 'Open Jibo Health on your phone and tap Sync now.' : ''),
-            this.pressure, this.profile.name);
+            this.pressure, this.profile.name, this.overviewPage);
     }
 
     nextProfile() {
