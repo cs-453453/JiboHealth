@@ -1,6 +1,6 @@
 'use strict';
 
-const SOURCES = { 'apple-health': 'Apple Health', 'health-connect': 'Health Connect', 'google-health': 'Google Health' };
+const SOURCES = { 'health-connect': 'Health Connect' };
 const MAX_AGE = 12 * 60 * 60 * 1000;
 const METRICS = [
     { key: 'steps', title: 'Steps today', unit: 'steps', min: 0, max: 200000 },

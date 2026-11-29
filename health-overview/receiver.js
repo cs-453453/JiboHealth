@@ -176,7 +176,7 @@ class Receiver {
         const handleClaim = (code, provider) => {
             const pending = this.pending;
             if (!pending || pending.expiresAt <= Date.now() || !matches(pending.codeHash, code) ||
-                (provider !== 'apple-health' && provider !== 'health-connect')) return reject(410);
+                provider !== 'health-connect') return reject(410);
             const next = crypto.randomBytes(32).toString('hex');
             this.pending = { tokenHash: hash(next), provider, expiresAt: pending.expiresAt };
             send(200, { token: next });
@@ -194,11 +194,9 @@ class Receiver {
 
         // The mobile clients send small messages in headers so an incomplete
         // request body cannot prevent the skill from processing them.
-        if (claim && /^JiboPair(?:Android)? /.test(req.headers.authorization || '')) {
-            const pairing = req.headers.authorization.match(/^(JiboPair|JiboPairAndroid) ([0-9a-f]{32})$/);
-            if (!pairing) return reject(410);
-            const provider = pairing[1] === 'JiboPairAndroid' ? 'health-connect' : 'apple-health';
-            return handleClaim(pairing[2], provider);
+        if (claim && /^JiboPairAndroid /.test(req.headers.authorization || '')) {
+            const pairing = req.headers.authorization.match(/^JiboPairAndroid ([0-9a-f]{32})$/);
+            return pairing ? handleClaim(pairing[1], 'health-connect') : reject(410);
         }
         if (!claim && !(this.phone && matches(this.phone.tokenHash, credential))) return reject(401);
         const encodedOverview = req.headers['jibo-overview'];
