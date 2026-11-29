@@ -37,13 +37,15 @@ class HealthView {
         label(this.overview, 'heartTitle', 'Resting heart rate', 895, 258, 36, '#D5DFDE');
         label(this.overview, 'stepsValue', '—', 385, 337, 82);
         label(this.overview, 'heartValue', '—', 895, 337, 82);
-        label(this.overview, 'heartUnit', 'BPM · LATEST TODAY', 895, 403, 22, '#D5DFDE');
+        label(this.overview, 'stepsUnit', '', 385, 403, 22, '#D5DFDE');
+        label(this.overview, 'heartUnit', '', 895, 403, 22, '#D5DFDE');
         label(this.overview, 'status', '', 640, 458, 30, '#D5DFDE');
         label(this.overview, 'pressure', '', 640, 500, 28, '#82E7BF');
-        button(this.overview, 'cuff', 'restart', 235, 'Bluetooth cuff', actions.cuff);
-        button(this.overview, 'speak', 'play', 505, 'Read aloud', actions.speak);
-        button(this.overview, 'pair', 'restart', 775, 'Phone setup', actions.setup);
-        button(this.overview, 'done', 'stop', 1045, 'Done', actions.done);
+        button(this.overview, 'cuff', 'restart', 190, 'Bluetooth cuff', actions.cuff);
+        button(this.overview, 'speak', 'play', 415, 'Read aloud', actions.speak);
+        button(this.overview, 'pair', 'restart', 640, 'Phone setup', actions.setup);
+        button(this.overview, 'more', 'restart', 865, 'More', actions.more);
+        button(this.overview, 'done', 'stop', 1090, 'Done', actions.done);
 
         label(this.setup, 'pairStatus', '', 640, 471, 30, '#D5DFDE');
         button(this.setup, 'newCode', 'restart', 345, 'New code', actions.pair);
@@ -144,12 +146,19 @@ class HealthView {
         this.text('appleStatus', message || 'Enter the steps shown by the shortcut.');
     }
 
-    showOverview(data, provider, message, pressure, profile) {
+    showOverview(data, provider, message, pressure, profile, page) {
         this.showMode(this.overview, 'Health Overview');
         this.text('source', [profile, SOURCES[provider]].filter(Boolean).join(' · '));
-        this.text('stepsTitle', provider === 'apple-health' ? 'Step samples today' : 'Steps today');
-        this.text('stepsValue', data && data.lines[0] ? data.lines[0].display : '—');
-        this.text('heartValue', data && data.lines[1] ? data.lines[1].display : '—');
+        const count = data ? Math.ceil(data.lines.length / 2) : 1;
+        const index = page % count;
+        ['steps', 'heart'].forEach((slot, offset) => {
+            const line = data && data.lines[index * 2 + offset];
+            this.text(slot + 'Title', line ? line.title : '');
+            this.text(slot + 'Value', line ? line.display : '');
+            this.text(slot + 'Unit', line ? line.unit : '');
+        });
+        this.visible(['more', 'moreCaption'], count > 1);
+        this.text('moreCaption', 'More ' + (index + 1) + '/' + count);
         this.text('status', message || (data ? 'Synced at ' + data.time : 'Pair a phone to share your overview.'));
         this.text('pressure', pressure ? 'Blood pressure · ' + pressure.systolic + '/' + pressure.diastolic + ' mmHg' : '');
         const speak = this.view.getComponentById('speak');

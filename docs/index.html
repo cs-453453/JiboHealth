@@ -38,6 +38,9 @@ ol { padding-inline-start: 1.5rem }
 <li>Add <strong>Get Details of Health Sample</strong>. Select <strong>Value</strong> and use <strong>Health Samples</strong> from the first action as input.</li>
 <li>Add <strong>Calculate Statistics</strong>. Choose <strong>Sum</strong> and select the <strong>Value</strong> output as input. In the following steps, select outputs as magic variables. Tap an input field, choose <strong>Select Variable</strong>, then tap the correct earlier action’s output.</li>
 </ol>
+<h3>Add resting heart rate (JiboHealth 1.6 or later)</h3>
+<p>The original steps-only shortcut still works. For the expanded overview, add another <strong>Find Health Samples</strong> after the step sum. Choose <strong>Resting Heart Rate</strong> and filter for <strong>Start Date is today</strong>. Sort by <strong>Start Date</strong>, newest first, and limit to one sample. Add <strong>Get Details of Health Sample</strong>, choose <strong>Value</strong>, and use that resting heart rate sample as input.</p>
+<p>For the expanded overview, use <code>1000000000+1000*[Sum]+[Resting heart rate]+[Mask]</code> in <strong>Calculate Expression</strong> below. Insert the variable chips. If you have no resting heart rate sample, use zero for that field. Round the result to a whole number before <strong>Format Number</strong>. Keep the steps-only expression below if you only want steps.</p>
 <h3>Read the QR input</h3>
 <p>The QR supplies text in the form <code>URL|MASK:KEY</code>. Insert <strong>Shortcut Input</strong> as a variable in the next action. Jibo generates a fresh mask and key for each sync.</p>
 <ol>
@@ -60,7 +63,7 @@ ol { padding-inline-start: 1.5rem }
 <ol>
 <li>Connect the iPhone and Jibo to the same Wi-Fi. Open <strong>Health Overview</strong> on Jibo and select your BEam profile.</li>
 <li>Choose <strong>Phone setup</strong>, then <strong>iPhone</strong> and <strong>Sync iPhone</strong>. The first iPhone QR opens this guide. <strong>Sync iPhone</strong> shows the separate one-time transfer QR.</li>
-<li>Scan the transfer QR with the iPhone camera and tap the banner to open Shortcuts. On the first run, allow access to <strong>Steps</strong> and approve the connection to Jibo’s local address if prompted. The shortcut should show <strong>Steps sent to Jibo.</strong></li>
+<li>Scan the transfer QR with the iPhone camera and tap the banner to open Shortcuts. On the first run, allow access to <strong>Steps</strong> and approve the connection to Jibo’s local address if prompted. The shortcut should show <strong>Apple Health sent to Jibo.</strong></li>
 </ol>
 <h3>Troubleshoot</h3>
 <ul>

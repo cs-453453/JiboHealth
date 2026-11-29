@@ -5,6 +5,18 @@ const http = require('http');
 
 const PORT = 17444;
 const MAX_STEPS = 200000;
+const SUMMARY_MARKER = 1000000000;
+
+function decodeReading(value) {
+    if (!Number.isSafeInteger(value) || value < 0) return null;
+    if (value <= MAX_STEPS) return { steps: value };
+    if (value < SUMMARY_MARKER) return null;
+    const packed = value - SUMMARY_MARKER;
+    const steps = Math.floor(packed / 1000);
+    const restingHeartRate = packed % 1000;
+    if (steps > MAX_STEPS || restingHeartRate > 300) return null;
+    return restingHeartRate ? { steps, restingHeartRate } : { steps };
+}
 
 function digest(value, key) {
     // The shortcut hashes the exact masked-count text followed by a one-use secret.
@@ -70,13 +82,11 @@ class AppleTransfer {
         let difference = 0;
         for (let i = 0; i < expected.length; i += 1) difference |= expected[i] ^ actual[i];
         if (difference) return send(401, 'Invalid sync request.');
-        const steps = Number(value.replace(/[^0-9]/g, '')) - pending.mask;
-        if (!Number.isSafeInteger(steps) || steps < 0 || steps > MAX_STEPS) {
-            return send(400, 'Invalid step count.');
-        }
+        const reading = decodeReading(Number(value.replace(/[^0-9]/g, '')) - pending.mask);
+        if (!reading) return send(400, 'Invalid Apple Health summary.');
         this.cancel();
-        if (!pending.accept(steps)) return send(410, 'Select your profile and scan a fresh code.');
-        return send(200, 'Steps sent to Jibo.');
+        if (!pending.accept(reading)) return send(410, 'Select your profile and scan a fresh code.');
+        return send(200, 'Apple Health sent to Jibo.');
     }
 }
 

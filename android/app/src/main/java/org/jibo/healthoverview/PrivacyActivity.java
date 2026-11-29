@@ -18,7 +18,7 @@ public final class PrivacyActivity extends Activity {
         int margin = Math.round(28 * getResources().getDisplayMetrics().density);
         text.setPadding(margin, margin, margin, margin);
         text.setTextSize(18);
-        text.setText("Jibo Health privacy\n\nThe app reads today's steps and resting heart rate only when you tap Sync now. "
+        text.setText("Jibo Health privacy\n\nThe app reads today’s permitted steps, resting heart rate, distance, active energy, exercise, sleep, hydration and weight only when you tap Sync now. "
             + "It sends the available totals to your paired Jibo over Wi-Fi. "
             + "Jibo keeps the latest overview temporarily and Jibo can display or read it aloud.\n\n"
             + "You can revoke access in Android Health Connect settings or disconnect the phone from Jibo.");

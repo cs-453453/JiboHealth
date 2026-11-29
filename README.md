@@ -1,5 +1,5 @@
 # Health Overview for Jibo
-Jibo displays today’s steps and latest resting heart rate and can read the available measurements aloud. The Android app reads Health Connect, including measurements shared by Google Health. The app sends the overview directly to Jibo over Wi-Fi. The skill targets BEam 3.2.0.
+Jibo displays available daily readings and can read them aloud. Use **More** to see the next page. Android supports steps, resting heart rate, distance, active calories, exercise time, sleep time, water, and weight. The Apple shortcut supports steps and optionally resting heart rate. The Android app reads Health Connect, including measurements shared by Google Health. The app sends the overview directly to Jibo over Wi-Fi. The skill targets BEam 3.2.0.
 
 ## Install
 
@@ -18,7 +18,7 @@ For iPhone, build the shortcut using the setup site’s instructions. Select you
 
 1. Connect both devices to the same Wi-Fi network. Open **Health Overview** on Jibo and choose **Phone setup**, **Android**, then **Pair Android**.
 2. Open **Jibo Health** on your phone and tap **Scan Jibo QR code**. Confirm the connection.
-3. Grant the app read access to steps, resting heart rate, or both. On Android, open Google Health’s Health Connect settings and allow Google Health to write the measurements you want to share. [Google Health and Health Connect](https://support.google.com/googlehealth/answer/14506680)
+3. Grant read access to the Health Connect measurements you want to share. On Android, open Google Health’s Health Connect settings and allow Google Health to write the measurements you want to share. [Google Health and Health Connect](https://support.google.com/googlehealth/answer/14506680)
 4. With Health Overview open on Jibo, tap **Sync now** on your phone. Jibo updates the display when the sync arrives. Tap **Read aloud** to hear it.
 
 The code expires after three minutes and can be used once. **New code** invalidates the old one. To remove the connection, choose **Phone setup**, **Android**, then **Pair Android**, then tap **Disconnect** twice. Pair again if Jibo restarts the skill process or changes its Wi-Fi address. Use the same time zone on both devices so Jibo can recognize today’s measurements.
