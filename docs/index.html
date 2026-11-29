@@ -52,10 +52,10 @@ ol { padding-inline-start: 1.5rem }
 <li>Add <strong>Calculate Expression</strong>. Build <code>[Sum]+[Mask]</code> with the Sum and mask outputs. Add <strong>Format Number</strong> with the calculation as input and set decimal places to <strong>0</strong>. Call this output the masked total.</li>
 <li>Add <strong>Text</strong> containing exactly <code>[Masked total]:[Key]</code> on one line, without spaces. Add <strong>Generate Hash</strong>, choose <strong>SHA-256</strong>, and use that Text output as input.</li>
 <li>Add <strong>URL Encode</strong>, choose <strong>Encode</strong>, and use the same <strong>Format Number</strong> output as input. This handles separators that number formatting may add.</li>
-<li>Add another <strong>Text</strong> action. Build <code>[Endpoint]?value=[URL Encode output]&amp;tag=[Hash]</code> on one line. Use the endpoint from the first list and the hash from <strong>Generate Hash</strong>.</li>
-<li>Add <strong>Get Contents of URL</strong> and use that last Text output as the URL. Expand the action, set the method to <strong>POST</strong>, select a <strong>JSON</strong> request body and leave its fields empty. Add <strong>Show Result</strong> using <strong>Contents of URL</strong>. Tap <strong>Done</strong>.</li>
+<li>Add the action named <strong>URL</strong>. In its URL field, build <code>[Endpoint]?value=[URL Encode output]&amp;tag=[Hash]</code> on one line. Use the endpoint from the first list and the hash from <strong>Generate Hash</strong>. Insert the three outputs as variable chips directly in the URL field.</li>
+<li>Add <strong>Get Contents of URL</strong> and select the <strong>URL</strong> output from the immediately preceding action. Expand the action, set the method to <strong>POST</strong>, select a <strong>JSON</strong> request body and leave its fields empty. Add <strong>Show Result</strong> using <strong>Contents of URL</strong>. Tap <strong>Done</strong>.</li>
 </ol>
-<p><a href="https://support.apple.com/guide/shortcuts/create-a-custom-shortcut-apd84c576f8c/ios">Apple’s guide to creating shortcuts</a></p>
+<p><a href="https://support.apple.com/guide/shortcuts/create-a-custom-shortcut-apd84c576f8c/ios">Apple’s guide to creating shortcuts</a> · <a href="https://support.apple.com/en-lamr/guide/shortcuts/apd58d46713f/ios">Apple’s guide to URL requests</a></p>
 <h3>Scan to sync</h3>
 <ol>
 <li>Connect the iPhone and Jibo to the same Wi-Fi. Open <strong>Health Overview</strong> on Jibo and select your BEam profile.</li>
@@ -65,7 +65,8 @@ ol { padding-inline-start: 1.5rem }
 <h3>Troubleshoot</h3>
 <ul>
 <li>If Shortcuts asks for input, start from Jibo’s <strong>Sync iPhone</strong> QR and check that the first Split Text uses the <strong>Shortcut Input</strong> variable. Tap <strong>New code</strong> if the QR expired or was already used.</li>
-<li>If the transfer fails, compare the Text actions with the examples above. The masked total fed to <strong>URL Encode</strong> must come from the same Format Number action used in the hash.</li>
+<li>If Shortcuts says it could not convert Rich Text to URL, replace the final Text action that assembles the request address with the <strong>URL</strong> action. Keep the earlier Text action used to build the hash input. Then reselect the new URL action’s output in <strong>Get Contents of URL</strong>.</li>
+<li>If the transfer fails, compare the hash input and URL with the examples above. The masked total fed to <strong>URL Encode</strong> must come from the same Format Number action used in the hash.</li>
 <li>If the total looks wrong, check both Health filters and Steps access. The shortcut sums raw samples, so overlapping iPhone and Apple Watch records can differ from the total in Health. <a href="https://support.apple.com/en-us/108779">How Apple Health handles data sources</a></li>
 </ul>
 </section>
