@@ -33,6 +33,10 @@ class HealthOverview extends BeSkill {
         try { this.receiver.start(); }
         catch (_) { this.message = 'Direct sync unavailable. Check Wi-Fi and the skill package.'; }
         this.pressure = null;
+        this.cuffView = false;
+        this.cuffDevices = [];
+        this.cuffIndex = 0;
+        this.cuffStatus = '';
         this.pairing = null;
         this.pairingView = false;
         this.disconnectArmed = false;
@@ -41,7 +45,10 @@ class HealthOverview extends BeSkill {
         const views = jibo.face.views;
         const view = this.view = lifecycle.prepareView(views.createView('View', this.ui.config(views, {
             speak: () => this.speak(),
-            cuff: () => this.readCuff(),
+            cuff: () => this.openCuff(),
+            cuffScan: () => this.scanCuffs(),
+            cuffNext: () => this.nextCuff(),
+            cuffUse: () => this.useCuff(),
             pair: () => this.beginPairing(),
             back: () => this.back(),
             disconnect: () => this.disconnect(),
@@ -77,6 +84,12 @@ class HealthOverview extends BeSkill {
 
     render(message) {
         if (!this.ui || !this.ui.view || this.leaving) return;
+        if (this.cuffView) {
+            const device = this.cuffDevices[this.cuffIndex];
+            this.ui.showCuff(device, this.cuffStatus, this.cuffDevices.length, this.cuffIndex,
+                !!this.cuffRequest, !!(device && device.handles));
+            return;
+        }
         const { phone, snapshot } = this.receiver;
         if (this.pairingView) {
             this.ui.showPairing(this.pairing && this.pairing.matrix,
@@ -89,26 +102,76 @@ class HealthOverview extends BeSkill {
             this.pressure);
     }
 
-    readCuff() {
-        if (this.leaving || this.cuffRequest) return;
-        this.render('Waiting for the paired blood pressure monitor…');
-        const results = {
-            configuration: 'Configure one paired cuff for Jibo first.',
-            connect: 'Could not connect to the cuff. Wake it and try again.',
-            unpaired: 'Pair a compatible blood pressure monitor with Jibo first.',
-            timeout: 'No reading received. Wake the cuff and try again.',
-            unavailable: 'Built-in Bluetooth unavailable. Check BEnch Bluetooth.'
-        };
-        const request = this.cuffRequest = execFile('/usr/bin/python', [path.join(__dirname, 'read-cuff.py')],
-            { timeout: 76000, maxBuffer: 1024 }, (error, output) => {
+    openCuff() {
+        if (this.leaving) return;
+        this.stopSpeaking();
+        this.cuffView = true;
+        if (this.cuffDevices.length) this.render();
+        else this.scanCuffs();
+    }
+
+    cuffCommand(args, message, done) {
+        if (this.leaving || this.cuffRequest || !this.cuffView) return;
+        this.cuffStatus = message;
+        const request = this.cuffRequest = execFile('/usr/bin/python',
+            [path.join(__dirname, 'read-cuff.py')].concat(args),
+            { timeout: 80000, maxBuffer: 4096 }, (error, output) => {
                 if (this.cuffRequest !== request) return;
                 this.cuffRequest = null;
-                if (this.leaving || this.pairingView) return;
-                const result = error ? 'unavailable' : output.trim();
-                const reading = parseMeasurement(result);
-                if (reading) this.pressure = reading;
-                this.render(reading ? 'Blood pressure received.' :
-                    (Object.prototype.hasOwnProperty.call(results, result) ? results[result] : 'No valid blood pressure reading.'));
+                if (!this.leaving && this.cuffView) done(error ? 'unavailable' : output.trim());
+            });
+        this.render();
+    }
+
+    scanCuffs() {
+        this.cuffCommand(['scan'], 'Scanning. Put your Omron monitor in pairing mode…', output => {
+            let devices;
+            try { devices = JSON.parse(output); } catch (_) {}
+            this.cuffDevices = Array.isArray(devices) ? devices.filter(device => device &&
+                typeof device.name === 'string' && /^[A-F0-9]{12}$/.test(device.address)).slice(0, 12) : [];
+            this.cuffIndex = 0;
+            this.cuffStatus = !Array.isArray(devices) ? 'Built-in Bluetooth unavailable.' :
+                (this.cuffDevices.length ? 'Choose your monitor and tap Pair cuff.' : 'No Omron cuff found. Turn on pairing mode and scan again.');
+            this.render();
+        });
+    }
+
+    nextCuff() {
+        if (this.cuffRequest || !this.cuffDevices.length) return;
+        this.cuffIndex = (this.cuffIndex + 1) % this.cuffDevices.length;
+        this.render();
+    }
+
+    useCuff() {
+        const device = this.cuffDevices[this.cuffIndex];
+        if (!device) return;
+        if (!device.handles) {
+            this.cuffCommand(['pair', device.address], 'Pairing and checking the cuff’s services…', output => {
+                let result;
+                try { result = JSON.parse(output); } catch (_) {}
+                if (result && Number.isInteger(result.measurement) && Number.isInteger(result.cccd)) {
+                    device.handles = result;
+                    this.cuffStatus = 'Cuff paired. Wake it and tap Read cuff.';
+                } else {
+                    this.cuffStatus = result === 'unpaired' ? 'Pairing failed. Turn on pairing mode and retry.' :
+                        'The cuff’s standard blood pressure service was unavailable.';
+                }
+                this.render();
+            });
+            return;
+        }
+        this.cuffCommand(['read', device.address, String(device.handles.measurement), String(device.handles.cccd)],
+            'Waiting for the blood pressure monitor…', output => {
+                const reading = parseMeasurement(output);
+                if (reading) {
+                    this.pressure = reading;
+                    this.cuffStatus = 'Wake the cuff and tap Read cuff to read again.';
+                    this.cuffView = false;
+                    this.render('Blood pressure received.');
+                } else {
+                    this.cuffStatus = 'No reading received. Wake the cuff and retry.';
+                    this.render();
+                }
             });
     }
 
@@ -122,6 +185,13 @@ class HealthOverview extends BeSkill {
     }
 
     back() {
+        if (this.cuffView) {
+            if (this.cuffRequest) this.cuffRequest.kill('SIGINT');
+            this.cuffRequest = null;
+            this.cuffView = false;
+            this.render();
+            return;
+        }
         this.receiver.cancel();
         this.pairing = null;
         this.pairingView = false;

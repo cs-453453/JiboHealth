@@ -6,6 +6,7 @@ class HealthView {
     config(views, actions) {
         this.overview = [];
         this.setup = [];
+        this.bluetooth = [];
         const components = [];
         const label = (mode, id, text, x, y, size, color) => {
             mode.push(id);
@@ -36,7 +37,7 @@ class HealthView {
         label(this.overview, 'heartUnit', 'BPM · LATEST TODAY', 895, 403, 22, '#D5DFDE');
         label(this.overview, 'status', '', 640, 458, 30, '#D5DFDE');
         label(this.overview, 'pressure', '', 640, 500, 28, '#82E7BF');
-        button(this.overview, 'cuff', 'restart', 235, 'Read cuff', actions.cuff);
+        button(this.overview, 'cuff', 'restart', 235, 'Bluetooth cuff', actions.cuff);
         button(this.overview, 'speak', 'play', 505, 'Read aloud', actions.speak);
         button(this.overview, 'pair', 'restart', 775, 'Pair phone', actions.pair);
         button(this.overview, 'done', 'stop', 1045, 'Done', actions.done);
@@ -45,6 +46,13 @@ class HealthView {
         button(this.setup, 'newCode', 'restart', 345, 'New code', actions.pair);
         button(this.setup, 'back', 'stop', 640, 'Back', actions.back);
         button(this.setup, 'disconnect', 'stop', 935, 'Disconnect', actions.disconnect);
+
+        label(this.bluetooth, 'cuffDevice', '', 640, 265, 40, '#82E7BF');
+        label(this.bluetooth, 'cuffStatus', '', 640, 395, 28, '#D5DFDE');
+        button(this.bluetooth, 'cuffScan', 'restart', 235, 'Scan', actions.cuffScan);
+        button(this.bluetooth, 'cuffNext', 'restart', 505, 'Next', actions.cuffNext);
+        button(this.bluetooth, 'cuffUse', 'play', 775, 'Pair cuff', actions.cuffUse);
+        button(this.bluetooth, 'cuffBack', 'stop', 1045, 'Back', actions.back);
 
         return {
             viewConfig: { type: 'View', id: 'health-overview', category: 'gui', ignoreSwipeDown: true, transitionStageOnly: true },
@@ -78,6 +86,7 @@ class HealthView {
 
     showOverview(data, provider, message, pressure) {
         this.visible(this.setup, false);
+        this.visible(this.bluetooth, false);
         this.visible(this.overview, true);
         this.qr.clear();
         this.text('title', 'Health Overview');
@@ -90,7 +99,23 @@ class HealthView {
         if (speak.lockInput) speak.lockInput(!data && !pressure);
     }
 
+    showCuff(device, message, count, index, busy, paired) {
+        this.visible(this.overview, false);
+        this.visible(this.setup, false);
+        this.visible(this.bluetooth, true);
+        this.visible(['cuffNext', 'cuffNextCaption'], !busy && count > 1);
+        this.visible(['cuffUse', 'cuffUseCaption'], !busy && !!device);
+        this.visible(['cuffScan', 'cuffScanCaption'], !busy);
+        this.qr.clear();
+        this.text('title', 'Bluetooth cuff');
+        this.text('cuffDevice', device ? device.name + ' · ' + device.address.slice(-4) +
+            (count > 1 ? ' (' + (index + 1) + '/' + count + ')' : '') : '');
+        this.text('cuffStatus', message);
+        this.text('cuffUseCaption', paired ? 'Read cuff' : 'Pair cuff');
+    }
+
     showPairing(matrix, message, connected) {
+        this.visible(this.bluetooth, false);
         this.visible(this.overview, false);
         this.visible(this.setup, true);
         this.visible(['disconnect', 'disconnectCaption'], connected);
