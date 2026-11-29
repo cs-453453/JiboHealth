@@ -31,4 +31,4 @@ The **Sign Android release builds** workflow runs when a GitHub release is publi
 
 Keep the same Android keystore for updates.
 
-The workflow verifies the APK signature. Builds are discarded after verification by default. Set the GitHub Actions variable `RETAIN_MOBILE_ARTIFACTS` to `true` only if it is acceptable for people with repository read access to download the signed APK for seven days. The workflow leaves GitHub Release assets untouched.
+The workflow verifies the APK signature and attaches `JiboHealth-jrg.apk` to the published release. Manual runs can retain the APK as a workflow artifact for seven days if the GitHub Actions variable `RETAIN_MOBILE_ARTIFACTS` is set to `true`.
