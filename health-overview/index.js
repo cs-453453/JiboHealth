@@ -78,9 +78,9 @@ class HealthOverview extends BeSkill {
             this.profiles = profiles;
             this.profileStatus = profiles.length ? 'Choose your BEam profile.' : 'Add a person in BEam People, then reopen.';
             this.render();
-        }, () => {
+        }, error => {
             if (this.view !== view || this.leaving) return;
-            this.profileStatus = 'Could not load BEam People. Reopen to retry.';
+            this.profileStatus = 'People: ' + error.message;
             this.render();
         });
         view.addAction(views.ActionData.CALLBACK, { callback: () => this.leave() }, true, false, views.GESTURE.SWIPE_DOWN);
