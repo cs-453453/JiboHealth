@@ -30,16 +30,27 @@ ol { padding-inline-start: 1.5rem }
 </section>
 <section id="apple">
 <h2>iPhone · Apple Health</h2>
-<p>Use Shortcuts to read today’s step samples. Your iPhone shows the count and you enter it on Jibo. Health data stays off this website.</p>
-<!-- signed-shortcut -->
-<p>You can also build the shortcut manually.</p>
+<p>Build this shortcut once on your iPhone. It reads today's step samples and displays the total. Enter that number on Jibo under your own profile. Your steps stay on your devices.</p>
+<h3>Build the shortcut</h3>
 <ol>
-<li>In Shortcuts, create a shortcut called <strong>JiboHealth Apple Health</strong>.</li>
-<li>Add <strong>Find Health Samples</strong>. Set the type to <strong>Steps</strong> and the start date to <strong>Today</strong>.</li>
-<li>Add <strong>Get Details of Health Sample</strong> and choose <strong>Value</strong>. Add <strong>Calculate Statistics</strong>, choose <strong>Sum</strong>, then add <strong>Show Result</strong>.</li>
-<li>Run the shortcut and allow read access to steps. On Jibo, choose iPhone and tap <strong>Enter steps</strong>.</li>
+<li>Open <strong>Shortcuts</strong> on your iPhone. Tap <strong>+</strong> to create a shortcut. Tap the name at the top, choose <strong>Rename</strong>, and name it <strong>JiboHealth Apple Health</strong>.</li>
+<li>Tap <strong>Add Action</strong>. Search for <strong>Find Health Samples</strong> and add it. Tap the sample type and choose <strong>Steps</strong>. Add a <strong>Start Date</strong> filter and set it to <strong>is today</strong>. If the action offers a match setting, choose <strong>All</strong> so both filters apply. Leave <strong>Limit</strong> off so the shortcut includes all matching samples.</li>
+<li>Use the action search at the bottom to add <strong>Get Details of Health Sample</strong>. Choose <strong>Value</strong> as the detail. Its input should be the <strong>Health Samples</strong> output from the first action. If another input appears, tap it, choose <strong>Select Variable</strong>, and tap the output of <strong>Find Health Samples</strong>.</li>
+<li>Add <strong>Calculate Statistics</strong> and choose <strong>Sum</strong>. Set its input to the <strong>Value</strong> output of <strong>Get Details of Health Sample</strong>.</li>
+<li>Add <strong>Show Result</strong>. Set the result to the <strong>Sum</strong> output of <strong>Calculate Statistics</strong>. Tap <strong>Done</strong> to save.</li>
 </ol>
-<p>Totals from overlapping phone and watch samples can differ from the total in Apple Health.</p>
+<p><a href="https://support.apple.com/guide/shortcuts/create-a-custom-shortcut-apd84c576f8c/ios">Apple's guide to creating a shortcut</a></p>
+<h3>Run it and enter the result on Jibo</h3>
+<ol>
+<li>Tap <strong>JiboHealth Apple Health</strong> in Shortcuts. The first time, allow Shortcuts to read <strong>Steps</strong> when asked.</li>
+<li>On Jibo, open <strong>Health Overview</strong> and select your BEam profile. Choose <strong>Phone setup</strong>, then <strong>iPhone</strong> and <strong>Enter steps</strong>. If this is your first time, you may see the <strong>iPhone</strong> choice immediately after selecting your profile.</li>
+<li>Type the digits shown by the shortcut, omitting any commas or spaces, then tap <strong>Save steps</strong>. Run the shortcut again when you want a fresh count.</li>
+</ol>
+<h3>If the result looks wrong</h3>
+<ul>
+<li>For a blank result, check that Apple Health shows step samples for today and that Shortcuts has permission to read them. In Health, tap your profile picture, go to <strong>Apps</strong> under <strong>Privacy</strong>, and check access for Shortcuts.</li>
+<li>For an unexpected total, reopen the shortcut and confirm that the first action filters for both <strong>Steps</strong> and <strong>Today</strong>. The shortcut sums raw samples. Apple Health prioritizes data sources, so overlapping iPhone and Apple Watch samples can produce a different total. <a href="https://support.apple.com/en-us/108779">How Apple Health handles data sources</a></li>
+</ul>
 </section>
 <p><a href="https://github.com/cs-453453/JiboHealth">JiboHealth on GitHub</a></p>
 </main>

@@ -6,51 +6,19 @@ on:
     paths:
       - docs/**
       - .github/workflows/pages.yml
-      - tools/build-apple-shortcut.py
   workflow_dispatch:
 
 permissions:
   contents: read
+  pages: write
+  id-token: write
 
 concurrency:
   group: github-pages
   cancel-in-progress: false
 
 jobs:
-  sign-shortcut:
-    runs-on: ${{ fromJSON(vars.APPLE_SHORTCUT_SIGNING_RUNNER == 'self-hosted' && '["self-hosted","macOS","jibohealth-shortcuts"]' || '["macos-latest"]') }}
-    timeout-minutes: 8
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - name: Sign the Apple Health shortcut for anyone
-        run: |
-          set -euo pipefail
-          source="$RUNNER_TEMP/JiboHealth-Apple-Health.wflow"
-          mkdir -p signed
-          python3 tools/build-apple-shortcut.py "$source"
-          plutil -lint "$source"
-          /usr/bin/shortcuts sign --mode anyone --input "$source" --output signed/JiboHealth-Apple-Health.shortcut
-          test -s signed/JiboHealth-Apple-Health.shortcut
-          if plutil -lint signed/JiboHealth-Apple-Health.shortcut >/dev/null 2>&1; then
-            echo "::error::Expected an Apple-signed shortcut, but the output is a property list."
-            exit 1
-          fi
-      - uses: actions/upload-artifact@v6
-        with:
-          name: signed-apple-health-shortcut
-          path: signed/JiboHealth-Apple-Health.shortcut
-          if-no-files-found: error
-          retention-days: 7
-
   deploy:
-    needs: sign-shortcut
-    if: ${{ !cancelled() }}
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
     runs-on: ubuntu-24.04
     environment:
       name: github-pages
@@ -59,18 +27,6 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v7
-        if: needs.sign-shortcut.result == 'success'
-        with:
-          name: signed-apple-health-shortcut
-          path: docs
-      - name: Show the signed download only when available
-        run: |
-          if [ -s docs/JiboHealth-Apple-Health.shortcut ]; then
-            sed -i 's|<!-- signed-shortcut -->|<p><a href="JiboHealth-Apple-Health.shortcut" download>Download the signed Apple Health shortcut</a>. Open it in Shortcuts and tap <strong>Add Shortcut</strong>.</p>|' docs/index.html
-          else
-            echo "::warning::Shortcut signing failed. Publishing the Android download and manual iPhone instructions."
-          fi
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
