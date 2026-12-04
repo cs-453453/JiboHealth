@@ -216,13 +216,20 @@ class HealthOverview extends BeSkill {
     cuffCommand(args, message, done) {
         if (this.leaving || this.cuffRequest || !this.cuffView) return;
         this.cuffStatus = message;
-        const request = this.cuffRequest = execFile('/usr/bin/python',
-            [path.join(__dirname, 'read-cuff.py')].concat(args),
-            { timeout: 80000, maxBuffer: 4096 }, (error, output) => {
-                if (this.cuffRequest !== request) return;
-                this.cuffRequest = null;
-                if (!this.leaving && this.cuffView) done(error ? 'unavailable' : output.trim());
-            });
+        let request;
+        try {
+            request = this.cuffRequest = execFile('/usr/bin/python',
+                [path.join(__dirname, 'read-cuff.py')].concat(args),
+                { timeout: 80000, maxBuffer: 4096 }, (error, output) => {
+                    if (this.cuffRequest !== request) return;
+                    this.cuffRequest = null;
+                    if (!this.leaving && this.cuffView) done(error ? 'unavailable' : output.trim());
+                });
+        } catch (_) {
+            // BEam refuses to start programs without the run-programs permission.
+            this.cuffRequest = null;
+            this.cuffStatus = 'Jibo could not start the Bluetooth helper.';
+        }
         this.render();
     }
 

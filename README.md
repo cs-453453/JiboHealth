@@ -50,3 +50,11 @@ The skill uses BEnch’s bundled `/usr/local/BluetopiaPM/bin/LinuxGATM_CLT` with
 3. Wake the cuff and tap **Read cuff**. Jibo displays the received systolic and diastolic values and can read them aloud.
 
 Jibo keeps the displayed reading only while the skill is open. The cuff must advertise a recognizable name and support the standard `1810` / `2A35` service and characteristic. Model-specific pairing prompts and proprietary measurement formats are outside this preview.
+
+## Permissions
+
+BEacon asks the owner to agree to these when the skill is installed:
+
+- **local-network**: phones on the home Wi-Fi connect to Jibo to send their readings, while the skill is open.
+- **jibo-apis**: the skill reads the BEam People roster from BEacon on Jibo.
+- **run-programs**: the skill runs `read-cuff.py`, which drives Jibo’s Bluetooth client to pair with and read the blood pressure monitor. The SDK has no Bluetooth API, so no other way works.

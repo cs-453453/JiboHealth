@@ -3,7 +3,7 @@
     "version": "1.6.0",
     "supported": "3.2.0",
     "type": "skill",
-    "permissions": ["local-network", "jibo-apis"],
+    "permissions": ["local-network", "jibo-apis", "run-programs"],
     "themes": false,
     "buttonColor": "#5CE0B5 #186A64"
 }
