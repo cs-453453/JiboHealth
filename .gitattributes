@@ -1,4 +1,5 @@
 # Keep source-only development projects out of the BEacon GitHub archive.
 /android export-ignore
+/art export-ignore
 /screenshots export-ignore
 /tools export-ignore

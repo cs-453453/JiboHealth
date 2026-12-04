@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="bf" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#1B6FA0"/><stop offset="1" stop-color="#2AD6E2"/>
+    </linearGradient>
+    <radialGradient id="bc" cx="0.4" cy="0.35" r="0.7">
+      <stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#B9BAC6"/>
+    </radialGradient>
+  </defs>
+  <path d="M25.95 29.0 L27.35 29.0 M25.31 30.56 L26.3 31.55 M23.75 31.2 L23.75 32.6 M22.19 30.56 L21.2 31.55 M21.55 29.0 L20.15 29.0 M22.19 27.44 L21.2 26.45 M23.75 26.8 L23.75 25.4 M25.31 27.44 L26.3 26.45" stroke="#fff" stroke-width="0.6" stroke-linecap="round"/>
+  <path d="M64.9 82.0 L66.3 82.0 M64.26 83.56 L65.25 84.55 M62.7 84.2 L62.7 85.6 M61.14 83.56 L60.15 84.55 M60.5 82.0 L59.1 82.0 M61.14 80.44 L60.15 79.45 M62.7 79.8 L62.7 78.4 M64.26 80.44 L65.25 79.45" stroke="#fff" stroke-width="0.6" stroke-linecap="round"/>
+  <path transform="translate(50.6 15) rotate(0)" d="M1.3 0 L-1 -1.2 L-1 1.2 Z" fill="#6B6B7A"/><path transform="translate(84.2 38.3) rotate(0)" d="M1.3 0 L-1 -1.2 L-1 1.2 Z" fill="#6B6B7A"/><path transform="translate(4.4 44.2) rotate(180)" d="M1.3 0 L-1 -1.2 L-1 1.2 Z" fill="#6B6B7A"/><path transform="translate(32.7 84.4) rotate(-90)" d="M1.3 0 L-1 -1.2 L-1 1.2 Z" fill="#6B6B7A"/>
+  <circle cx="18.1" cy="65.4" r="15.6" fill="none" stroke="#3B394D" stroke-width="3.4"/>
+  <circle cx="81.9" cy="65.4" r="15.6" fill="none" stroke="#3B394D" stroke-width="3.4"/>
+  <g fill="none" stroke="url(#bf)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M18.1 65.4 L50 65.4 L41.9 42.5 Z"/>
+    <path d="M41.9 42.5 L72.7 42.5 L50 65.4"/>
+    <path d="M41.9 42.5 L39.4 36"/>
+    <path d="M81.9 65.4 L67.5 25"/>
+  </g>
+  <path d="M48.3 54.6 L56.3 54.6 M52 54.6 L50.5 61 M49.8 69 L48.4 76.5 M44.4 76.5 L51.9 76.5" stroke="#4A4960" stroke-width="2" stroke-linecap="round"/>
+  <path d="M33 32.6 L46 32.3 C48 32.3 48.3 34.6 46.6 35.3 L35 38.2 C32 38.8 30.5 37.5 30.6 35.5 C30.7 33.6 31.6 32.6 33 32.6 Z" fill="#fff"/>
+  <path d="M50.5 25 L62.7 25" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M62.7 25 L69 25" stroke="#2AD6E2" stroke-width="2.6" stroke-linecap="round"/>
+  <circle cx="18.1" cy="65.4" r="2.9" fill="url(#bc)"/>
+  <circle cx="81.9" cy="65.4" r="2.9" fill="url(#bc)"/>
+  <circle cx="50" cy="65.4" r="5.6" fill="url(#bc)"/>
+</svg>

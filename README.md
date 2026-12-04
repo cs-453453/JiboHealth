@@ -1,5 +1,5 @@
 # Health Overview for Jibo
-Jibo displays available daily readings and can read them aloud. Use **More** to see the next page. Android supports steps, resting heart rate, distance, active calories, exercise time, sleep time, water, and weight. The Apple shortcut supports steps and optionally resting heart rate. The Android app reads Health Connect, including measurements shared by Google Health. The app sends the overview directly to Jibo over Wi-Fi. The skill targets BEam 3.2.0.
+Jibo displays available daily readings and can read them aloud. Today's readings appear as cards, four to a page: swipe left or right to see the others. Tap a card to open the reading; Jibo says it while his own emoji for it plays, then goes back to Today. The last page holds **Read all**, **Blood pressure** and **Phone setup**. Android supports steps, resting heart rate, distance, active calories, exercise time, sleep time, water, and weight. The Apple shortcut supports steps and optionally resting heart rate. The Android app reads Health Connect, including measurements shared by Google Health. The app sends the overview directly to Jibo over Wi-Fi. The skill targets BEam 3.2.0.
 
 ## Install
 
@@ -8,20 +8,20 @@ Jibo displays available daily readings and can read them aloud. Use **More** to 
 
 ## Set up a profile
 
-Open Health Overview and choose your name from BEam People. Each profile has its own phone pairing, latest overview, and cuff reading for the life of the skill process. The selector identifies which profile to use on this shared screen. It does not verify the identity of the person using it.
+Open Health Overview and tap your name; with only one person in BEam People, Today opens directly. Swipe down goes back one screen and closes the skill from the first one. Each profile has its own phone pairing, latest overview, and cuff reading for the life of the skill process. The selector identifies which profile to use on this shared screen. It does not verify the identity of the person using it.
 
 Choose **Android** or **iPhone** to show the download and instructions QR code. These links are also available on the [JiboHealth setup site](https://cs-453453.github.io/JiboHealth/).
 
-For iPhone, build the shortcut using the setup site’s instructions. Select your profile, choose **Phone setup**, **iPhone**, then **Sync iPhone** and scan the one-use code. The shortcut sends today’s step samples directly to Jibo on the same Wi-Fi. The download site receives no measurements. Overlapping samples may yield a different total from the Health app.
+For iPhone, build the shortcut using the setup site’s instructions. Select your profile, choose **Phone setup**, **iPhone**, then **Sync iPhone** and scan the one-use code. **Type steps** enters the step count by hand instead. The shortcut sends today’s step samples directly to Jibo on the same Wi-Fi. The download site receives no measurements. Overlapping samples may yield a different total from the Health app.
 
 ## Pair and sync Android
 
-1. Connect both devices to the same Wi-Fi network. Open **Health Overview** on Jibo and choose **Phone setup**, **Android**, then **Pair Android**.
+1. Connect both devices to the same Wi-Fi network. Open **Health Overview** on Jibo and choose **Phone setup**, **Android**, then **Pair Android**. The first screen's code leads to the app download.
 2. Open **Jibo Health** on your phone and tap **Scan Jibo QR code**. Confirm the connection.
 3. Grant read access to the Health Connect measurements you want to share. On Android, open Google Health’s Health Connect settings and allow Google Health to write the measurements you want to share. [Google Health and Health Connect](https://support.google.com/googlehealth/answer/14506680)
-4. With Health Overview open on Jibo, tap **Sync now** on your phone. Jibo updates the display when the sync arrives. Tap **Read aloud** to hear it.
+4. With Health Overview open on Jibo, tap **Sync now** on your phone. Jibo updates the display when the sync arrives. Tap **Read all** on the last page to hear every reading.
 
-The code expires after three minutes and can be used once. **New code** invalidates the old one. To remove the connection, choose **Phone setup**, **Android**, then **Pair Android**, then tap **Disconnect** twice. Pair again if Jibo restarts the skill process or changes its Wi-Fi address. Use the same time zone on both devices so Jibo can recognize today’s measurements.
+The code expires after three minutes and can be used once. **New code** invalidates the old one. To remove the connection, choose **Phone setup**, tap **Disconnect** and confirm. Pair again if Jibo restarts the skill process or changes its Wi-Fi address. Use the same time zone on both devices so Jibo can recognize today’s measurements.
 
 Jibo listens on its private IPv4 Wi-Fi address on TCP port 17443 while the skill is open. Jibo generates its TLS certificate and key in memory when the skill first opens. The QR contains the fingerprint the phone uses to authenticate Jibo’s TLS certificate. Pairing grants one phone permission to send overviews. Jibo keeps the overview in memory for the selected BEam profile. It hides expired readings and clears a profile’s phone overview on disconnect. Only the selected profile’s phone can sync while the skill is open. Only the metrics shown on the overview are sent.
 
@@ -45,8 +45,16 @@ The workflow verifies the APK signature and attaches `JiboHealth-jrg.apk` to the
 
 The skill uses BEnch’s bundled `/usr/local/BluetopiaPM/bin/LinuxGATM_CLT` with Jibo’s built-in radio. Bluetopia Platform Manager must be running, and the skill user must be able to connect to it.
 
-1. Put your Omron monitor in Bluetooth pairing mode and tap **Bluetooth cuff** in Health Overview.
-2. Use **Next** if there are multiple matches. Choose the monitor and tap **Pair cuff**. Jibo checks for the standard Blood Pressure service and resolves its indication handle.
-3. Wake the cuff and tap **Read cuff**. Jibo displays the received systolic and diastolic values and can read them aloud.
+1. Put your Omron monitor in Bluetooth pairing mode and tap **Blood pressure** in Health Overview.
+2. Tap your monitor when it appears. Jibo pairs it, checks for the standard Blood Pressure service and resolves its indication handle.
+3. Put on the cuff, tap **Measure**, then press Start on the monitor. Jibo displays the received systolic and diastolic values and says them; **Measure again** takes another reading.
 
 Jibo keeps the displayed reading only while the skill is open. The cuff must advertise a recognizable name and support the standard `1810` / `2A35` service and characteristic. Model-specific pairing prompts and proprietary measurement formats are outside this preview.
+
+## Permissions
+
+BEacon asks the owner to agree to these when the skill is installed:
+
+- **local-network**: phones on the home Wi-Fi connect to Jibo to send their readings, while the skill is open.
+- **jibo-apis**: the skill reads the BEam People roster from BEacon on Jibo.
+- **run-programs**: the skill runs `read-cuff.py`, which drives Jibo’s Bluetooth client to pair with and read the blood pressure monitor. The SDK has no Bluetooth API, so no other way works.

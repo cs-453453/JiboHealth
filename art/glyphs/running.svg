@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="rw" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#E9E9EF"/><stop offset="0.42" stop-color="#F4F4F8"/><stop offset="0.43" stop-color="#FFFFFF"/><stop offset="1" stop-color="#FFFFFF"/>
+    </linearGradient>
+    <linearGradient id="rt" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#18A9D0"/><stop offset="1" stop-color="#2FDDE4"/>
+    </linearGradient>
+    <g id="shoe">
+      <rect x="15" y="91.5" width="84.5" height="5" rx="2" fill="#4F4E63"/>
+      <path d="M16 92 C15 84 22 78.5 33 76.5 L46 73.5 L58 54 C59.5 51 62.5 50 64 52.5 C66.5 60 70.5 66 78 67 L95.5 67 C97.5 67 98.5 68 98.5 70 L98.5 92 Z" fill="url(#rw)"/>
+      <path d="M48.5 74 L60.5 53" stroke="#E2E2EA" stroke-width="7.5" stroke-linecap="round"/>
+      <g stroke="#4F4E63" stroke-width="1.7" stroke-linecap="round">
+        <path d="M45.6 66.9 L52.5 70.9"/><path d="M47.4 63.8 L54.3 67.8"/><path d="M49.2 60.7 L56.1 64.7"/><path d="M51 57.6 L57.9 61.6"/><path d="M52.8 54.5 L59.7 58.5"/>
+      </g>
+      <path d="M63.5 51.5 C66 60 70.5 66 78 67 L95.5 67 C97.2 67 98.3 66 98.5 64.5" fill="none" stroke="#4F4E63" stroke-width="3.4" stroke-linecap="round"/>
+      <path d="M59 91.5 C59 86 62 83 68 83 L99 83" fill="none" stroke="url(#rt)" stroke-width="3.2"/>
+    </g>
+  </defs>
+  <use href="#shoe" transform="translate(-12 -24) rotate(-30 15 95)"/>
+  <use href="#shoe"/>
+</svg>
