@@ -27,10 +27,6 @@ Jibo listens on its private IPv4 Wi-Fi address on TCP port 17443 while the skill
 
 This was made by Codex by OpenAI, and tested by the repo owner.
 
-## Art
-
-The metric glyphs and button icons are SVG files in `art/`. After changing one, render the PNGs the skill loads (`health-overview/art/`) with `node tools/render-art.mjs`; it needs Playwright with its Chromium. Jibo's own emoji are not part of the skill: the reading screen loads them from the robot's animation library when it opens.
-
 ## Signed Android releases
 
 The **Sign Android release builds** workflow runs when a GitHub release is published. It can also run manually from Actions. Create a GitHub Actions environment named `release-signing` and add these secrets. Restrict the environment to trusted release tags or branches before adding signing credentials.

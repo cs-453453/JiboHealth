@@ -37,6 +37,7 @@ const BACK = {
 };
 const NO_SYNC = 'Jibo can’t reach the Wi-Fi network. Check Wi-Fi, then open Jibo Health again.';
 const NOBODY = 'Add yourself in BEam People, then open Jibo Health again.';
+const PEOPLE_FAILED = 'Jibo can’t read BEam People right now. Open Jibo Health again in a moment.';
 
 function countdown(expiresAt) {
     const seconds = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
@@ -60,7 +61,7 @@ class HealthOverview extends BeSkill {
         this.notice = '';
         this.profile = null;
         this.profiles = [];
-        this.profileStatus = 'Loading BEam People…';
+        this.peopleError = '';
         this.pages = { today: 0, people: 0, monitors: 0 };
         this.pageCount = 1;
         this.slideX = 0;
@@ -102,7 +103,7 @@ class HealthOverview extends BeSkill {
             else this.go(profiles.length ? 'people' : 'nobody');
         }, error => {
             if (this.view !== view || this.leaving) return;
-            this.profileStatus = error.message;
+            this.peopleError = error.message || 'unknown error';
             this.go('nobody');
         });
         view.addAction(views.ActionData.CALLBACK, { callback: () => this.back() }, true, false, views.GESTURE.SWIPE_DOWN);
@@ -143,8 +144,10 @@ class HealthOverview extends BeSkill {
             return;
         }
         if (!this.receiver.server) {
+            // The receiver stopped (it also forgot the person): keep their readings, drop live codes.
             this.syncOff = true;
             this.pairing = null;
+            if (this.profile) this.receiver.select(this.profile.id);
             if (['iphoneSync', 'android'].indexOf(this.screen) >= 0) return this.openPhoneSetup();
         }
         this.notice = message || '';
@@ -181,13 +184,13 @@ class HealthOverview extends BeSkill {
         this.render();
         if (from === screen) return;
         const name = this.profile ? this.profile.name : '';
-        if (screen === 'nobody') this.say(this.profileStatus === 'Loading BEam People…' ? NOBODY : this.profileStatus);
+        if (screen === 'nobody') this.say(this.peopleError ? PEOPLE_FAILED : NOBODY);
         else if (screen === 'phone') this.say('Which phone do you use?');
         else if (screen === 'cuffReady') this.say('Put on the cuff, then tap Measure.');
         else if (screen === 'cuffResult') this.speakPressure();
         else if (screen === 'problem' && this.problem.say) this.say(this.problem.text);
-        else if (screen === 'today' && !this.toldEmpty && !this.ui.paged) {
-            // Nothing synced yet: Jibo says what to do, once per visit (06).
+        else if (screen === 'today' && !this.toldEmpty && !present(this.receiver.snapshot, Date.now()) && !this.pressure) {
+            // Nothing synced yet: Jibo says what to do, once per visit.
             this.toldEmpty = true;
             this.say(this.notice || 'Share your steps, heart rate and more from your phone.');
         }
@@ -224,13 +227,17 @@ class HealthOverview extends BeSkill {
         const name = this.profile ? this.profile.name : '';
         this.pageCount = 1;
         switch (this.screen) {
-        case 'loading': return ui.showLoading(this.profileStatus);
-        case 'nobody': return ui.showNobody(this.profileStatus === 'Loading BEam People…' ? NOBODY : this.profileStatus);
+        case 'loading': return ui.showLoading('Loading BEam People…');
+        case 'nobody': return ui.showNobody(this.peopleError ? PEOPLE_FAILED : NOBODY, this.peopleError);
         case 'people':
             this.pageCount = ui.showPeople(this.profiles.map(person => ({ name: person.name, note: this.personNote(person) })),
                 this.pages.people);
             break;
-        case 'reading': return ui.showReading(this.reading.line, this.reading.status);
+        case 'reading':
+            ui.showReading(this.reading.line, this.reading.status);
+            // The redraw took the emoji off the screen; it keeps playing where it was.
+            if (this.reading.emoji) ui.showEmoji(this.reading.emoji.clip);
+            return;
         case 'phone': return ui.showPhoneChoice(name);
         case 'iphone': return ui.showIphoneSetup(Receiver.matrixFor(SETUP_URL + '#apple'));
         case 'androidSetup': return ui.showAndroidSetup(Receiver.matrixFor(SETUP_URL + '#android'));
@@ -366,15 +373,12 @@ class HealthOverview extends BeSkill {
 
     // A tapped card opens its reading: Jibo says it while his own emoji plays once (D11).
     openReading(slot) {
-        if (this.leaving || this.reading || !this.ui || this.screen !== 'today') return;
+        if (this.leaving || this.reading || !this.ui || this.screen !== 'today' || this.dragging || this.slideAnimation) return;
         const line = this.ui.lineAt(slot);
         if (!line) return;
-        const snapshot = this.receiver.snapshot;
-        const data = present(snapshot, Date.now());
         const reading = this.reading = {
             line, opened: Date.now(), emoji: null, loader: null, timer: null,
-            status: line.key === 'bloodPressure' ? 'From your blood pressure monitor' :
-                ['From ' + (SOURCES[snapshot && snapshot.provider] || 'your phone'), data && data.time].filter(Boolean).join(' · ')
+            status: line.key === 'bloodPressure' ? 'From your blood pressure monitor' : this.syncedFrom()
         };
         reading.cap = setTimeout(() => this.closeReading(reading), READING_MAX_MS);
         this.go('reading');
@@ -412,7 +416,6 @@ class HealthOverview extends BeSkill {
         const screen = this.screen;
         if (id === 'ok') {
             if (screen === 'disconnect') this.disconnect();
-            else if (screen === 'problem' && this.problem.ok) this.problem.ok();
             else this.go('today');
         } else if (id === 'cancel') {
             this.back();
@@ -546,7 +549,7 @@ class HealthOverview extends BeSkill {
             this.cuffDevices = Array.isArray(devices) ? devices.filter(device => device &&
                 typeof device.name === 'string' && /^[A-F0-9]{12}$/.test(device.address)).slice(0, 9) : [];
             if (!Array.isArray(devices)) {
-                this.showProblem({ title: 'Bluetooth unavailable', text: 'Jibo’s Bluetooth can’t look for monitors right now.' });
+                this.bluetoothUnavailable();
             } else if (!this.cuffDevices.length) {
                 this.showProblem({ title: 'No monitor found', text: 'Put your Omron monitor in pairing mode and keep it close to Jibo.',
                     retry: () => this.scanCuffs(), retryCaption: 'Try again' });
@@ -572,6 +575,7 @@ class HealthOverview extends BeSkill {
                 this.go('cuffReady');
                 return;
             }
+            if (output === 'unavailable' || result === 'unavailable') return this.bluetoothUnavailable();
             this.showProblem({
                 title: 'Pairing failed',
                 text: result === 'unpaired' ? 'Put the monitor in pairing mode and try again.' :
@@ -581,12 +585,17 @@ class HealthOverview extends BeSkill {
         });
     }
 
+    bluetoothUnavailable() {
+        this.showProblem({ title: 'Bluetooth unavailable', text: 'Jibo’s Bluetooth can’t reach the monitor right now.' });
+    }
+
     measure() {
         const device = this.cuffDevice;
         if (!device || !device.handles || this.cuffRequest) return;
         this.measuredAt = Date.now();
         this.go('measuring');
         this.cuffCommand(['read', device.address, String(device.handles.measurement), String(device.handles.cccd)], output => {
+            if (output === 'unavailable') return this.bluetoothUnavailable();
             const reading = parseMeasurement(output);
             if (reading) {
                 this.pressure = reading;
@@ -609,7 +618,9 @@ class HealthOverview extends BeSkill {
 
     speakPressure() {
         const line = pressureLine(this.pressure);
-        if (line) this.say(line.spoken);
+        if (!line) return;
+        this.stopSpeaking();
+        this.say(line.spoken);
     }
 
     // done runs once Jibo has said the words, unless another speech or stopSpeaking() came first.
@@ -621,7 +632,9 @@ class HealthOverview extends BeSkill {
             this.speaking = null;
             if (done) done();
         };
-        try { Promise.resolve(jibo.tts.speak(words)).then(finish, finish); }
+        // Speech is ESML: a name with & < or > must not break it.
+        const text = words.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        try { Promise.resolve(jibo.tts.speak(text)).then(finish, finish); }
         catch (_) { finish(); }
     }
 
@@ -658,6 +671,8 @@ class HealthOverview extends BeSkill {
         this.pairing = null;
         if (this.receiver) this.receiver.stop();
         this.stopSpeaking();
+        // The rings run on PIXI's shared ticker; they must stop even if closing the view fails.
+        if (this.ui && this.ui.art) this.ui.art.stopRings();
         lifecycle.closeView(jibo.face.views, jibo.face.tween, this.view, require('timers'), 'health-overview', error => {
             closing.finished = true;
             closing.error = error || null;

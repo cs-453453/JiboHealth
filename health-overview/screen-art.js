@@ -5,7 +5,6 @@
 // when the screen changes.
 const FONT_BOLD = 'Proxima Nova Soft';
 const FONT_LIGHT = 'Proxima Nova Light';
-const MUTED = '#BBC6CA';
 const STEP_DISC = 0x383848;
 const TRACK = 0x21202B;
 const THUMB = 0x37364A;
@@ -19,6 +18,20 @@ function text(PIXI, value, size, fill, bold, wrap) {
         fontWeight: bold ? 'bold' : 'normal',
         wordWrap: !!wrap, wordWrapWidth: wrap || 0, lineHeight: Math.round(size * 1.15)
     });
+}
+
+// The bar at the bottom of a paged row: a track and a thumb at `position` (0 = first page).
+function drawPager(g, count, position) {
+    g.clear();
+    if (count < 2) return;
+    const thumb = PAGER.width / count;
+    const left = Math.max(0, Math.min(PAGER.width - thumb, position * thumb));
+    g.beginFill(TRACK);
+    g.drawRoundedRect(PAGER.x, PAGER.y, PAGER.width, PAGER.height, PAGER.height / 2);
+    g.endFill();
+    g.beginFill(THUMB);
+    g.drawRoundedRect(PAGER.x + left, PAGER.y, thumb, PAGER.height, PAGER.height / 2);
+    g.endFill();
 }
 
 class ScreenArt {
@@ -64,12 +77,12 @@ class ScreenArt {
 
     label(value, x, y, size, options) {
         options = options || {};
-        const item = text(this.PIXI, value, size, options.color || '#FFFFFF', options.bold, options.wrap);
+        const item = text(this.PIXI, value, size, options.color || '#FFFFFF', options.bold);
         item.anchor.set(options.anchorX === undefined ? 0.5 : options.anchorX, 0.5);
         return this.add(item, x, y);
     }
 
-    // Numbered steps, as in the setup mockups: a disc with the number, the text beside it.
+    // Numbered steps: a disc with the number, the text beside it.
     // Returns the y below the last step.
     steps(items, x, y, width) {
         let top = y;
@@ -145,17 +158,7 @@ class ScreenArt {
     }
 
     drawPager(count, position) {
-        const g = this.pagerLine;
-        g.clear();
-        if (count < 2) return;
-        const thumb = PAGER.width / count;
-        const left = Math.max(0, Math.min(PAGER.width - thumb, position * thumb));
-        g.beginFill(TRACK);
-        g.drawRoundedRect(PAGER.x, PAGER.y, PAGER.width, PAGER.height, PAGER.height / 2);
-        g.endFill();
-        g.beginFill(THUMB);
-        g.drawRoundedRect(PAGER.x + left, PAGER.y, thumb, PAGER.height, PAGER.height / 2);
-        g.endFill();
+        drawPager(this.pagerLine, count, position);
     }
 
     destroy() {
@@ -171,5 +174,5 @@ class ScreenArt {
 }
 
 ScreenArt.text = text;
-ScreenArt.MUTED = MUTED;
+ScreenArt.drawPager = drawPager;
 module.exports = ScreenArt;

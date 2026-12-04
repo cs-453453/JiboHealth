@@ -24,11 +24,11 @@ const HEART = '#E81853';
 const ACCENT = 0x25F2FB;
 // Enough card slots for every metric plus blood pressure.
 const CARD_SLOTS = 9;
-// People and monitors: 330x300 tiles, three to a page, the next one peeking in (style guide).
+// People and monitors: stock 330x300 tiles, three to a page, the next one peeking in (D16).
 const TILE_SLOTS = 9;
 const TILE = { width: 330, y: 200, step: 355, first: 120, perPage: 3, nameY: 558, noteY: 614 };
 const TILE_PAGE = TILE.step * TILE.perPage;
-// Characters per 50 px line of the empty state (the mockup's longest line has 37).
+// Characters per line of body text before it wraps to a second line.
 const EMPTY_LINE = 40;
 // Our art, loaded through the SDK loader: metric glyphs, other glyphs and the tile icons.
 const GLYPHS = ['running', 'heartRed', 'lightningBolt', 'moon', 'bicycle', 'barbell', 'ocean', 'scale', 'heartRed2',
@@ -297,8 +297,6 @@ class HealthView {
         this.text('hint', message);
         const all = pages(lines);
         this.today.showToday(all, page);
-        const speak = this.component('speak');
-        if (speak.lockInput) speak.lockInput(!data && !pressure);
         this.paged = { count: all.length, width: TodayScreen.PAGE, slide: x => this.today.place(x) };
         return all.length;
     }
@@ -366,8 +364,9 @@ class HealthView {
     }
 
     // No people yet, or BEam People could not be read.
-    showNobody(text) {
-        this.showMode(this.lines(wrap(text, EMPTY_LINE), 410, 50).concat(['footer']), 'Jibo Health', ' ');
+    // detail: why BEam People could not be read, in small text under the title.
+    showNobody(text, detail) {
+        this.showMode(this.lines(wrap(text, EMPTY_LINE), 410, 50).concat(['footer']), 'Jibo Health', detail || ' ');
         this.text('footer', 'Swipe down to close');
         if (this.draw('nobody:' + text)) this.art.art('heartRed', 540, 170, 200);
     }
@@ -388,7 +387,7 @@ class HealthView {
         }
     }
 
-    // Not in the mockups: the Android app comes from the setup page first, like the iPhone shortcut (D15).
+    // The Android app comes from the setup page first, like the iPhone shortcut (D15).
     showAndroidSetup(matrix) {
         this.showMode(this.place('phone', 840, 520, 120, 'confirm', 'Pair Android', 32), 'Set up your Android', ' ');
         if (this.draw('androidSetup')) {
@@ -514,5 +513,4 @@ class HealthView {
     }
 }
 
-HealthView.wrap = wrap;
 module.exports = HealthView;

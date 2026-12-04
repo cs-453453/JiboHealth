@@ -1,6 +1,7 @@
 'use strict';
 
 const path = require('path');
+const { drawPager } = require('./screen-art');
 
 // Classic Jibo look (black, Proxima Nova, stock tile colours); health categories coloured after
 // Apple Health (D4). Card layout after Apple Health's summary cards, four per page (D7).
@@ -10,12 +11,9 @@ const TEXT = 0xFFFFFF;
 const MUTED = '#BBC6CA';
 const SURFACE = 0x282735;
 const SURFACE_EDGE = 0x383848;
-const TRACK = 0x21202B;
-const THUMB = 0x37364A;
 const CATEGORY = { activity: '#FF892F', heart: '#E81853', sleep: '#7DA2E8', water: '#2BEFDC', body: '#BBC6CA' };
 const CARD = { width: 510, height: 180, radius: 32, glyph: 128, x: [120, 650], y: [200, 410] };
 const PAGE = 1280;
-const PAGER = { x: 45, y: 680, width: 1190, height: 10 };
 // Full units under the big value of the reading screen; sleep shows its own "h" and "min".
 const LONG_UNITS = { steps: 'steps', restingHeartRate: 'beats per minute', activeCalories: 'kilocalories',
     distanceKm: 'kilometers', exerciseMinutes: 'minutes', waterLiters: 'liters', weightKg: 'kilograms',
@@ -63,7 +61,6 @@ class TodayScreen {
         this.glyphs = {};
         this.pending = {};
         this.tokens = [];
-        this.offset = 0;
         this.pageCount = 1;
         this.signature = null;
         this.layer = new PIXI.Container();
@@ -176,30 +173,14 @@ class TodayScreen {
         (this.slots || []).forEach(item => { item.card.display.visible = false; });
     }
 
-    // x: the row's offset (0 on page 1, -1280 on page 2, ...); movers are other displays on the
-    // last page (the action buttons and their captions) with their own home x.
-    place(x, movers) {
-        this.offset = x;
+    // x: the row's offset (0 on page 1, -1280 on page 2, ...). `movers` (set by ui.js) are the last
+    // page's action buttons and captions, each with its own home x.
+    place(x) {
         (this.slots || []).forEach(item => item.card.display.position.set(Math.round(item.x + x), item.y));
-        (movers || this.movers || []).forEach(item => {
+        (this.movers || []).forEach(item => {
             if (item.display) item.display.x = Math.round(item.home + (this.pageCount - 1) * PAGE + x);
         });
-        if (movers) this.movers = movers;
-        this.drawPager(-x / PAGE);
-    }
-
-    drawPager(position) {
-        const g = this.pager;
-        g.clear();
-        if (this.pageCount < 2) return;
-        const thumb = PAGER.width / this.pageCount;
-        const left = Math.max(0, Math.min(PAGER.width - thumb, position * thumb));
-        g.beginFill(TRACK);
-        g.drawRoundedRect(PAGER.x, PAGER.y, PAGER.width, PAGER.height, PAGER.height / 2);
-        g.endFill();
-        g.beginFill(THUMB);
-        g.drawRoundedRect(PAGER.x + left, PAGER.y, thumb, PAGER.height, PAGER.height / 2);
-        g.endFill();
+        drawPager(this.pager, this.pageCount, -x / PAGE);
     }
 
     lineAt(slot) {
@@ -289,5 +270,4 @@ class TodayScreen {
 }
 
 TodayScreen.PAGE = PAGE;
-TodayScreen.CATEGORY = CATEGORY;
 module.exports = TodayScreen;

@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // Renders the skill's art from art/*.svg to health-overview/art/*.png with Chromium (Playwright):
-// metric glyphs at 256x256, button icons at 265x265 like the stock action icons.
+// metric glyphs at 256x256, button icons at 265x265 like the stock action icons. Run it after
+// changing an SVG; the skill ships and loads only the PNGs. Jibo's own emoji are not part of the
+// skill: the reading screen loads them from the robot's animation library when it opens.
 //   node tools/render-art.mjs
 // Needs Playwright with its Chromium (`npm install playwright && npx playwright install chromium`),
 // found through normal module resolution or the PLAYWRIGHT environment variable (its folder).
