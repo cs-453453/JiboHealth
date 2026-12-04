@@ -9,9 +9,23 @@ const lifecycle = require('./touch-lifecycle');
 const loadProfiles = require('./profiles');
 const Receiver = require('./receiver');
 const HealthView = require('./ui');
-const { present } = require('./overview');
+const loadEmoji = require('./emoji');
+const { SOURCES, present, pressureLine } = require('./overview');
 
 const SETUP_URL = 'https://cs-453453.github.io/JiboHealth/';
+const PAGE = 1280;
+// A drag this long turns a page; past the first or last page the row follows at 30%.
+const TURN = 150;
+const STRETCH = 0.3;
+// One spring step per 1/60 s of real time, at most 4 per timer tick, so a slow frame rate settles on time.
+const SPRING = { stiffness: 0.1, damping: 0.6, rest: 0.5, frame: 1000 / 60 };
+// The reading screen stays at least this long, a little after Jibo finishes, and never longer than
+// the cap, so a stalled voice cannot keep it open.
+const READING_MIN_MS = 4000;
+const READING_AFTER_MS = 1200;
+const READING_MAX_MS = 20000;
+// The loader keeps textures and timelines only in a named cache; tokens unload them.
+const CACHE = 'health-overview';
 
 class HealthOverview extends BeSkill {
     open() {
@@ -44,6 +58,11 @@ class HealthOverview extends BeSkill {
         this.setup = null;
         this.appleSync = false;
         this.overviewPage = 0;
+        this.pageCount = 1;
+        this.slideX = 0;
+        this.dragging = null;
+        this.slideAnimation = null;
+        this.reading = null;
         this.appleCode = null;
         this.pressures = this.pressures || new Map();
         try { this.receiver.start(); }
@@ -57,11 +76,12 @@ class HealthOverview extends BeSkill {
         this.pairingView = false;
         this.disconnectArmed = false;
         this.ui = new HealthView();
+        try { jibo.loader.addCache(CACHE); } catch (_) {}
 
         const views = jibo.face.views;
         const view = this.view = lifecycle.prepareView(views.createView('View', this.ui.config(views, {
             speak: () => this.speak(),
-            more: () => { this.overviewPage += 1; this.render(); },
+            reading: slot => this.openReading(slot),
             profileNext: () => this.nextProfile(),
             profileUse: () => this.selectProfile(),
             androidSetup: () => this.showSetup('android'),
@@ -91,7 +111,9 @@ class HealthOverview extends BeSkill {
             this.profileStatus = 'People: ' + error.message;
             this.render();
         });
-        view.addAction(views.ActionData.CALLBACK, { callback: () => this.leave() }, true, false, views.GESTURE.SWIPE_DOWN);
+        view.addAction(views.ActionData.CALLBACK, {
+            callback: () => this.reading ? this.closeReading(this.reading) : this.leave()
+        }, true, false, views.GESTURE.SWIPE_DOWN);
         const current = () => this.view === view && !this.leaving;
         views.changeView({
             addView: view, transitionOpen: views.TRANSITION.IN, transitionClose: views.TRANSITION.OUT
@@ -99,11 +121,13 @@ class HealthOverview extends BeSkill {
             if (!current()) return;
             this.render();
             this.clock = setInterval(() => this.tick(), 1000);
+            this.panning(true);
         }, () => {
             if (current()) this.leave();
         }, () => {
             if (!current()) return;
-            this.ui.decorate(view, global.PIXI);
+            this.ui.decorate(view, global.PIXI, jibo, CACHE);
+            this.ui.today.onGlyph = () => this.render();
             this.render();
         });
     }
@@ -152,10 +176,136 @@ class HealthOverview extends BeSkill {
                 message || 'Scan this code with your phone.', !!phone);
             return;
         }
+        if (this.reading) {
+            this.ui.showReading(this.reading.line, this.reading.status);
+            return;
+        }
         const data = present(snapshot, Date.now());
-        this.ui.showOverview(data, (snapshot && snapshot.provider) || (phone && phone.provider),
+        this.pageCount = this.ui.showOverview(data, (snapshot && snapshot.provider) || (phone && phone.provider),
             message || this.message || (!data && phone ? 'Open Jibo Health on your phone and tap Sync now.' : ''),
-            this.pressure, this.profile.name, this.overviewPage);
+            pressureLine(this.pressure), this.profile.name, this.overviewPage);
+        this.overviewPage = Math.max(0, Math.min(this.overviewPage, this.pageCount - 1));
+        if (this.dragging || this.slideAnimation) this.ui.slide(this.slideX);
+        else this.slideX = -this.overviewPage * PAGE;
+    }
+
+    // Swipe paging on Today, with the horizontal pan the SDK's List uses.
+    panning(on) {
+        const views = jibo.face.views, touch = views._touchManager, gesture = views.GESTURE;
+        if (!touch || !gesture || typeof touch.addGesture !== 'function') return;
+        if (on) {
+            this.pan = this.pan || (event => this.onPan(event));
+            touch.addGesture(gesture.PAN, this.pan);
+        } else if (this.pan) {
+            touch.removeGesture(gesture.PAN);
+            this.pan = null;
+            this.dragging = null;
+        }
+    }
+
+    onPan(event) {
+        if (this.leaving || this.reading || !this.pageCount || this.pageCount < 2 || !this.todayShown()) {
+            this.dragging = null;
+            return;
+        }
+        if (!this.dragging) {
+            if (event.isFinal) return;
+            this.slideAnimation = null;
+            this.dragging = { base: this.slideX, total: 0 };
+        }
+        // Hammer reports the total; the simulator's spoofed pans only the movement since the last event.
+        if (typeof event.deltaX === 'number' && isFinite(event.deltaX)) this.dragging.total = event.deltaX;
+        else if (event.srcEvent && isFinite(event.srcEvent.movementX)) this.dragging.total += event.srcEvent.movementX;
+        if (event.isFinal) {
+            const total = this.dragging.total;
+            this.dragging = null;
+            const turn = total <= -TURN ? 1 : (total >= TURN ? -1 : 0);
+            this.overviewPage = Math.max(0, Math.min(this.pageCount - 1, this.overviewPage + turn));
+            this.settle(-this.overviewPage * PAGE);
+            return;
+        }
+        const last = -(this.pageCount - 1) * PAGE;
+        let x = this.dragging.base + this.dragging.total;
+        if (x > 0) x *= STRETCH;
+        else if (x < last) x = last + (x - last) * STRETCH;
+        this.slideX = x;
+        this.ui.slide(x);
+    }
+
+    todayShown() {
+        return !!(this.ui && this.ui.view && this.profile && !this.setup && !this.cuffView && !this.pairingView &&
+            !this.appleSync && this.appleCode === null);
+    }
+
+    settle(target) {
+        const animation = this.slideAnimation = { velocity: 0, last: Date.now() };
+        const step = () => {
+            if (this.slideAnimation !== animation || this.leaving || !this.ui) return;
+            const now = Date.now();
+            const steps = Math.min(4, Math.max(1, Math.round((now - animation.last) / SPRING.frame)));
+            animation.last = now;
+            for (let i = 0; i < steps && this.slideAnimation === animation; i += 1) {
+                animation.velocity = (animation.velocity + (target - this.slideX) * SPRING.stiffness) * SPRING.damping;
+                this.slideX += animation.velocity;
+                if (Math.abs(target - this.slideX) < SPRING.rest && Math.abs(animation.velocity) < SPRING.rest) {
+                    this.slideX = target;
+                    this.slideAnimation = null;
+                }
+            }
+            if (this.slideAnimation === animation) animation.timer = setTimeout(step, SPRING.frame);
+            this.ui.slide(this.slideX);
+        };
+        step();
+    }
+
+    stopSliding() {
+        if (this.slideAnimation) clearTimeout(this.slideAnimation.timer);
+        this.slideAnimation = null;
+        this.dragging = null;
+    }
+
+    // A tapped card opens its reading: Jibo says it while his own emoji plays once (D11).
+    openReading(slot) {
+        if (this.leaving || this.reading || !this.ui) return;
+        const line = this.ui.lineAt(slot);
+        if (!line) return;
+        this.stopSliding();
+        this.stopSpeaking();
+        const snapshot = this.receiver.snapshot;
+        const data = present(snapshot, Date.now());
+        const reading = this.reading = {
+            line, opened: Date.now(), emoji: null, loader: null, timer: null,
+            status: line.key === 'bloodPressure' ? 'From your blood pressure monitor' :
+                ['From ' + (SOURCES[snapshot && snapshot.provider] || 'your phone'), data && data.time].filter(Boolean).join(' · ')
+        };
+        reading.cap = setTimeout(() => this.closeReading(reading), READING_MAX_MS);
+        this.render();
+        if (line.emoji) {
+            const loader = loadEmoji(jibo, line.emoji, CACHE, (error, emoji) => {
+                reading.loader = null;
+                if (error) return;
+                if (this.reading !== reading || !this.ui) { emoji.destroy(); return; }
+                reading.emoji = emoji;
+                if (this.ui.showEmoji(emoji.clip)) emoji.play();
+            });
+            if (this.reading === reading && !reading.emoji) reading.loader = loader;
+        }
+        this.say(line.spoken, () => {
+            if (this.reading !== reading) return;
+            const wait = Math.max(READING_AFTER_MS, reading.opened + READING_MIN_MS - Date.now());
+            reading.timer = setTimeout(() => this.closeReading(reading), wait);
+        });
+    }
+
+    closeReading(reading) {
+        if (!reading || this.reading !== reading) return;
+        this.reading = null;
+        clearTimeout(reading.timer);
+        clearTimeout(reading.cap);
+        if (reading.loader) reading.loader.cancel();
+        if (reading.emoji) reading.emoji.destroy();
+        this.stopSpeaking();
+        this.render();
     }
 
     nextProfile() {
@@ -169,6 +319,7 @@ class HealthOverview extends BeSkill {
         this.profile = profile;
         this.receiver.select(profile.id);
         this.pressure = this.pressures.get(profile.id) || null;
+        this.overviewPage = 0;
         this.setup = this.receiver.phone || this.receiver.snapshot ? null : 'choose';
         this.render();
     }
@@ -345,14 +496,21 @@ class HealthOverview extends BeSkill {
     speak() {
         if (this.leaving || this.speaking) return;
         const data = present(this.receiver.snapshot, Date.now());
-        if (!data && !this.pressure) return;
-        const pressure = this.pressure;
-        const words = [data && data.speech, pressure && ('The blood pressure reading received is ' +
-            pressure.systolic + ' over ' + pressure.diastolic + ' millimeters of mercury.')];
+        const pressure = pressureLine(this.pressure);
+        if (!data && !pressure) return;
+        this.say([data && data.speech, pressure && pressure.spoken].filter(Boolean).join(' '));
+    }
+
+    // done runs once Jibo has said the words, unless another speech or stopSpeaking() came first.
+    say(words, done) {
         const speech = {};
         this.speaking = speech;
-        const finish = () => { if (this.speaking === speech) this.speaking = null; };
-        try { Promise.resolve(jibo.tts.speak(words.filter(Boolean).join(' '))).then(finish, finish); }
+        const finish = () => {
+            if (this.speaking !== speech) return;
+            this.speaking = null;
+            if (done) done();
+        };
+        try { Promise.resolve(jibo.tts.speak(words)).then(finish, finish); }
         catch (_) { finish(); }
     }
 
@@ -379,6 +537,9 @@ class HealthOverview extends BeSkill {
         const closing = this.closing = { finished: false, error: null, callbacks: [done] };
         this.leaving = true;
         clearInterval(this.clock);
+        this.panning(false);
+        this.stopSliding();
+        this.closeReading(this.reading);
         if (this.cuffRequest) this.cuffRequest.kill('SIGINT');
         this.cuffRequest = null;
         this.pressure = null;
@@ -389,6 +550,7 @@ class HealthOverview extends BeSkill {
             closing.finished = true;
             closing.error = error || null;
             if (!error) {
+                try { if (this.ui) this.ui.destroy(); } catch (_) {}
                 this.view = null;
                 this.ui = null;
             }

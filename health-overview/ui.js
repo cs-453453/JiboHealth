@@ -1,51 +1,91 @@
 'use strict';
 
-const { SOURCES } = require('./overview');
+const path = require('path');
+const { SOURCES, pages } = require('./overview');
+const TodayScreen = require('./today');
+
+const ICONS = 'core://resources/actionIcons/';
+const ART = path.join(__dirname, 'art');
+// Stock ActionButton gradients [base, shade].
+const COLORS = { cyan: [0x25F2FB, 0x107799], pink: [0xE81853, 0x850F40], blue: [0x3765AB, 0x1A2563], teal: [0x186A64, 0x114642] };
+const MUTED = '#BBC6CA';
+// Enough card slots for every metric plus blood pressure.
+const CARD_SLOTS = 9;
+// Characters per 50 px line of the empty state (the mockup's longest line has 37).
+const EMPTY_LINE = 40;
+const GLYPHS = ['running', 'heartRed', 'lightningBolt', 'moon', 'bicycle', 'barbell', 'ocean', 'scale', 'heartRed2'];
+
+// Splits text at a space into at most two lines of about `width` characters.
+function wrap(text, width) {
+    if (text.length <= width) return [text];
+    const middle = Math.ceil(text.length / 2);
+    let cut = text.lastIndexOf(' ', middle);
+    const after = text.indexOf(' ', middle);
+    if (cut < 0 || (after >= 0 && after - middle < middle - cut)) cut = after;
+    return cut < 0 ? [text] : [text.slice(0, cut), text.slice(cut + 1)];
+}
 
 class HealthView {
     config(views, actions) {
         this.overview = [];
+        this.empty = [];
         this.setup = [];
         this.bluetooth = [];
         this.profiles = [];
         this.firstRun = [];
         this.appleEntry = [];
         const components = [];
-        const label = (mode, id, text, x, y, size, color) => {
+        const label = (mode, id, text, x, y, size, color, font) => {
             mode.push(id);
             components.push({
                 type: 'Label', id, text,
                 position: { x, y }, targetAnchor: { x: 0.5, y: 0.5 },
-                style: { fontFamily: 'Proxima Nova Soft', fontSize: size, fill: color || '#FFFFFF' }
+                style: font === 'bold' ? { fontFamily: 'Proxima Nova Soft', fontWeight: 'bold', fontSize: size, fill: color || '#FFFFFF' } :
+                    { fontFamily: font === 'light' ? 'Proxima Nova Light' : 'Proxima Nova Soft', fontSize: size, fill: color || '#FFFFFF' }
             });
         };
-        const button = (mode, id, icon, x, text, action, y = 490, scale = 0.5) => {
+        // style: { colors, caption: font size, captionY } for the classic buttons.
+        const button = (mode, id, icon, x, text, action, y = 490, scale = 0.5, style = {}) => {
+            const captionSize = style.caption || 28;
             mode.push(id);
             components.push({
                 type: 'ActionButton', id,
-                iconSrc: 'core://resources/actionIcons/' + icon + '.png',
-                colors: [0x186A64, 0x114642],
+                iconSrc: icon.indexOf('/') < 0 ? ICONS + icon + '.png' : icon,
+                colors: style.colors || COLORS.teal,
                 position: { x: x - 128 * scale, y },
                 transform: { scaleX: scale, scaleY: scale },
                 action: { type: views.ActionData.CALLBACK, data: { callback: action } }
             });
-            label(mode, id + 'Caption', text, x, y + 326 * scale, 28);
+            label(mode, id + 'Caption', text, x, style.captionY || y + 326 * scale, captionSize, null,
+                style.caption ? 'light' : null);
         };
-        label([], 'title', 'Health Overview', 640, 103, 54);
-        label(this.overview, 'source', '', 640, 172, 27, '#82E7BF');
-        label(this.overview, 'stepsTitle', 'Steps today', 385, 258, 36, '#D5DFDE');
-        label(this.overview, 'heartTitle', 'Resting heart rate', 895, 258, 36, '#D5DFDE');
-        label(this.overview, 'stepsValue', '—', 385, 337, 82);
-        label(this.overview, 'heartValue', '—', 895, 337, 82);
-        label(this.overview, 'stepsUnit', '', 385, 403, 22, '#D5DFDE');
-        label(this.overview, 'heartUnit', '', 895, 403, 22, '#D5DFDE');
-        label(this.overview, 'status', '', 640, 458, 30, '#D5DFDE');
-        label(this.overview, 'pressure', '', 640, 500, 28, '#82E7BF');
-        button(this.overview, 'cuff', 'restart', 190, 'Bluetooth cuff', actions.cuff);
-        button(this.overview, 'speak', 'play', 415, 'Read aloud', actions.speak);
-        button(this.overview, 'pair', 'restart', 640, 'Phone setup', actions.setup);
-        button(this.overview, 'more', 'restart', 865, 'More', actions.more);
-        button(this.overview, 'done', 'stop', 1090, 'Done', actions.done);
+        label([], 'title', 'Health Overview', 640, 88, 80, null, 'bold');
+        label([], 'status', ' ', 640, 158, 36, MUTED, 'light');
+
+        // Today (D7): metric cards drawn by TodayScreen into these slots, so the SDK delivers taps.
+        this.cardIds = [];
+        for (let slot = 0; slot < CARD_SLOTS; slot += 1) {
+            const id = 'card' + slot;
+            this.cardIds.push(id);
+            components.push({
+                type: 'Clip', id, interactable: true,
+                position: { x: 0, y: 0 }, hitArea: { x: 0, y: 0, width: 510, height: 180 },
+                action: { type: views.ActionData.CALLBACK, data: { callback: () => actions.reading(slot) } }
+            });
+        }
+        // The last page's actions; they slide with the cards.
+        const small = 140 / 256;
+        button(this.overview, 'speak', 'audio', 400, 'Read all', actions.speak, 400, small, { colors: COLORS.cyan, caption: 36 });
+        button(this.overview, 'cuff', path.join(ART, 'cuff.png'), 640, 'Blood pressure', actions.cuff, 400, small, { colors: COLORS.pink, caption: 36 });
+        button(this.overview, 'pair', path.join(ART, 'phone.png'), 880, 'Phone setup', actions.setup, 400, small, { colors: COLORS.blue, caption: 36 });
+        label(this.overview, 'hint', ' ', 640, 640, 30, MUTED, 'light');
+
+        // No readings yet: one line on what to do, phone setup, and the cuff stays reachable.
+        label(this.empty, 'emptyLine1', ' ', 640, 238, 50, null, 'light');
+        label(this.empty, 'emptyLine2', ' ', 640, 302, 50, null, 'light');
+        const large = 264 / 256;
+        button(this.empty, 'emptyCuff', path.join(ART, 'cuff.png'), 370, 'Blood pressure', actions.cuff, 336, large, { colors: COLORS.pink, caption: 45, captionY: 640 });
+        button(this.empty, 'emptyPair', path.join(ART, 'phone.png'), 910, 'Phone setup', actions.setup, 336, large, { colors: COLORS.blue, caption: 45, captionY: 640 });
 
         label(this.setup, 'pairStatus', '', 640, 471, 30, '#D5DFDE');
         button(this.setup, 'newCode', 'restart', 345, 'New code', actions.pair);
@@ -90,19 +130,28 @@ class HealthView {
         };
     }
 
-    decorate(view, PIXI) {
+    decorate(view, PIXI, jibo, cache) {
         this.view = view;
         const background = new PIXI.Graphics();
-        background.beginFill(0x071715);
+        background.beginFill(0x000000);
         background.drawRect(0, 0, 1280, 720);
         background.endFill();
         view.stage.addChildAt(background, 0);
         this.qr = new PIXI.Graphics();
         view.stage.addChildAt(this.qr, 1);
+        this.today = new TodayScreen(PIXI, view.stage, this.cardIds.map(id => view.getComponentById(id)));
+        // The last page's buttons and captions slide with the cards; each keeps its own place.
+        this.today.movers = this.overview.map(id => {
+            const display = view.getComponentById(id).display;
+            return { display, home: display.x };
+        });
+        GLYPHS.forEach(name => this.today.loadGlyph(jibo, name, cache));
     }
 
     text(id, value) {
         const label = this.view.getComponentById(id);
+        // An empty Label text breaks the SDK's text measuring; a space keeps it blank.
+        value = value || ' ';
         if (label.text !== value) label.text = value;
     }
 
@@ -114,11 +163,59 @@ class HealthView {
         });
     }
 
-    showMode(mode, title) {
-        [this.overview, this.setup, this.bluetooth, this.profiles, this.firstRun, this.appleEntry]
+    showMode(mode, title, status) {
+        [this.overview, this.empty, this.setup, this.bluetooth, this.profiles, this.firstRun, this.appleEntry]
             .forEach(group => this.visible(group, group === mode));
+        if (this.today && mode !== this.overview) this.today.hideToday();
+        if (this.today && mode !== 'reading') this.today.hideReading();
+        this.visible(['title', 'status'], mode !== 'reading');
         this.qr.clear();
         this.text('title', title);
+        this.text('status', status);
+    }
+
+    // Today: cards four to a page with the actions on the last page (D7), or the empty state.
+    showOverview(data, provider, message, pressure, profile, page) {
+        const lines = (data ? data.lines : []).concat(pressure ? [pressure] : []);
+        const status = [profile, data && SOURCES[provider], data ? 'synced ' + data.time : 'no readings yet today']
+            .filter(Boolean).join(' · ');
+        if (!lines.length) {
+            this.showMode(this.empty, 'Today', status);
+            const lines = message ? wrap(message, EMPTY_LINE) : ['Share your steps, heart rate and more', 'from your phone.'];
+            this.text('emptyLine1', lines[0]);
+            this.text('emptyLine2', lines.slice(1).join(' '));
+            return 0;
+        }
+        this.showMode(this.overview, 'Today', status);
+        this.text('hint', message);
+        const all = pages(lines);
+        this.today.showToday(all, page);
+        const speak = this.view.getComponentById('speak');
+        if (speak.lockInput) speak.lockInput(!data && !pressure);
+        return all.length;
+    }
+
+    // The overview's row offset while dragging or settling (0 = first page).
+    slide(x) {
+        if (this.today) this.today.place(x);
+    }
+
+    lineAt(slot) {
+        return this.today ? this.today.lineAt(slot) : null;
+    }
+
+    showReading(line, status) {
+        this.showMode('reading', ' ', ' ');
+        this.today.showReading(line, status);
+    }
+
+    showEmoji(clip) {
+        return !!this.today && this.today.showEmoji(clip);
+    }
+
+    destroy() {
+        if (this.today) this.today.destroy();
+        this.today = null;
     }
 
     showProfiles(profile, count, index, message) {
@@ -144,25 +241,6 @@ class HealthView {
         this.showMode(this.appleEntry, 'Apple Health');
         this.text('appleValue', code || '—');
         this.text('appleStatus', message || 'Enter the steps shown by the shortcut.');
-    }
-
-    showOverview(data, provider, message, pressure, profile, page) {
-        this.showMode(this.overview, 'Health Overview');
-        this.text('source', [profile, SOURCES[provider]].filter(Boolean).join(' · '));
-        const count = data ? Math.ceil(data.lines.length / 2) : 1;
-        const index = page % count;
-        ['steps', 'heart'].forEach((slot, offset) => {
-            const line = data && data.lines[index * 2 + offset];
-            this.text(slot + 'Title', line ? line.title : '');
-            this.text(slot + 'Value', line ? line.display : '');
-            this.text(slot + 'Unit', line ? line.unit : '');
-        });
-        this.visible(['more', 'moreCaption'], count > 1);
-        this.text('moreCaption', 'More ' + (index + 1) + '/' + count);
-        this.text('status', message || (data ? 'Synced at ' + data.time : 'Pair a phone to share your overview.'));
-        this.text('pressure', pressure ? 'Blood pressure · ' + pressure.systolic + '/' + pressure.diastolic + ' mmHg' : '');
-        const speak = this.view.getComponentById('speak');
-        if (speak.lockInput) speak.lockInput(!data && !pressure);
     }
 
     showCuff(device, message, count, index, busy, paired) {
