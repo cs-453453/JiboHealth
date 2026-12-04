@@ -12,7 +12,7 @@ FILES = (
     'health-overview/index.js', 'health-overview/overview.js',
     'health-overview/blood-pressure.js', 'health-overview/read-cuff.py',
     'health-overview/receiver.js', 'health-overview/ui.js',
-    'health-overview/today.js', 'health-overview/emoji.js',
+    'health-overview/today.js', 'health-overview/emoji.js', 'health-overview/screen-art.js',
     'health-overview/apple-transfer.js', 'health-overview/profiles.js',
     'health-overview/touch-lifecycle.js', 'health-overview/vendor/qrcode.js',
     'health-overview/vendor/LICENSE-qrcode.txt',
